@@ -1,0 +1,2210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen2.5-VL model lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<style>/* VOICE  work: a technical lab notebook, calm and exact (Usman's explainer style)
+   IDEA   an engineer's bench: the model's real arithmetic on one example clip, chapter by chapter
+   PICTURE the clip as the model sees it: frames gridded into 28 px tokens, then each stage drawn live
+   COLOUR warm paper #F7F6F2, ink #15181D, one accent #2456E0 for the active part, pale yellow #FFF3C4 for memory
+   TYPE   Inter (900 titles, 400 text) + JetBrains Mono for labels, numbers and tags
+   LAYOUT figure left, text right above 900px; on a phone: title, takeaway, figure, steps, text */
+:root{color-scheme:light dark;
+--bg:light-dark(#F7F6F2,#121417);--paper:light-dark(#FFFFFF,#1B1E23);--ink:light-dark(#15181D,#ECEDEF);
+--ink2:light-dark(#4A505A,#B9BEC6);--mute:light-dark(#7A808A,#8D939C);--line:light-dark(#C8CCD2,#3A3F47);
+--acc:light-dark(#2456E0,#7A9DFF);--accbg:light-dark(#E8EEFC,#1E2A4A);--mem:light-dark(#FFF3C4,#3B3318);
+--memink:light-dark(#6B5600,#F2D77A);--red:light-dark(#C62F25,#FF7A70);--vid:light-dark(#E7E3D8,#2C2F35);
+--tA:light-dark(#2456E0,#7A9DFF);--hA:light-dark(#0F7B6C,#4FD1BC);--wA:light-dark(#A8650A,#F0B35A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
+code,.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;font-size:.88em}
+code{overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+a{color:var(--acc)}
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.topin{display:flex;align-items:center;gap:12px;padding:8px max(16px,4vw);flex-wrap:wrap}
+.brand{font-weight:800;font-size:15px;white-space:nowrap}
+.mini{font:500 12.5px 'JetBrains Mono',monospace;color:var(--ink2);flex:1 1 260px}
+.tright{display:flex;gap:8px;align-items:center;margin-left:auto}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;min-height:36px}
+.sw input{appearance:none;width:42px;height:24px;border-radius:12px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .15s}
+.sw input::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--paper);transition:transform .15s}
+.sw input:checked{background:var(--acc)}.sw input:checked::after{transform:translateX(18px)}
+.pill{border:1.5px solid var(--ink);background:var(--paper);border-radius:8px;padding:6px 12px;font-weight:600;font-size:14px;min-height:36px;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.pill.pri{background:var(--ink);color:var(--bg)}
+.chapnav{display:flex;gap:4px;overflow-x:auto;padding:0 max(16px,4vw) 8px;scrollbar-width:none;align-items:center}
+.chapnav::-webkit-scrollbar{display:none}
+.chapnav .pn{flex:none;font:600 12px 'JetBrains Mono',monospace;color:var(--mute);white-space:nowrap;margin:0 2px 0 10px}
+.chapnav .pn:first-child{margin-left:0}
+.chapnav a{flex:none;font:600 13px 'JetBrains Mono',monospace;color:var(--ink2);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:4px 7px;min-width:34px;text-align:center}
+.chapnav a.on{border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,3vw,44px);padding:clamp(22px,3.5vw,48px) max(16px,4vw) 18px;max-width:1320px;margin:0 auto;align-items:start}
+.hero h1{font-size:clamp(30px,4.2vw,50px);line-height:1.04;letter-spacing:-.02em;font-weight:900;margin:0 0 12px;text-wrap:balance}
+.lede{font-size:17px;color:var(--ink2);margin:0 0 18px;max-width:58ch}
+.panel{background:var(--paper);border:1.5px solid var(--ink);border-radius:12px;padding:14px 16px}
+.panel h3{margin:0 0 10px;font-size:15px;font-weight:800}
+.ctrl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 12px;align-items:center;margin-bottom:10px;font-size:14px}
+.ctrl label{font-weight:600;color:var(--ink2)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1.5px solid var(--line);background:var(--bg);border-radius:7px;padding:6px 10px;font:600 13px 'JetBrains Mono',monospace;min-height:36px}
+.chips button.on{border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+.rng{display:flex;gap:10px;align-items:center}
+.rng b{white-space:nowrap;min-width:3.5em;text-align:right}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+select{font:600 14px Inter,sans-serif;border:1.5px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);padding:6px 8px;min-height:36px}
+.ro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.ro div{border-top:1px solid var(--line);padding-top:6px}
+.ro span{display:block;font-size:12.5px;color:var(--mute)}
+.ro b{font:700 15px 'JetBrains Mono',monospace;white-space:nowrap}
+.ro div:last-child b{color:var(--memink);background:var(--mem);padding:0 4px;border-radius:3px}
+.heropic{display:flex;flex-direction:column;gap:8px}
+.heropic canvas{width:100%;display:block;border-radius:10px;border:1.5px solid var(--ink)}
+.herobar{display:flex;gap:10px;align-items:center}
+.cap{font-size:13px;color:var(--mute);margin:4px 0}
+.note{font-size:13px;color:var(--ink2);border-left:3px solid var(--line);padding-left:10px;margin:12px 0 0;border-radius:0}
+/* chapters */
+#chapters{max-width:1320px;margin:0 auto;padding:0 max(16px,4vw) 40px}
+.partband{display:flex;gap:12px;align-items:baseline;border-top:2px solid var(--ink);margin-top:36px;padding-top:10px}
+.partband span{font:600 13px 'JetBrains Mono',monospace;color:var(--mute)}
+.partband b{font-size:20px;font-weight:800}
+.mod{padding:26px 0 10px;border-bottom:1px solid var(--line)}
+.mh{display:flex;gap:14px;align-items:baseline}
+.mh .num{font:600 18px 'JetBrains Mono',monospace;color:var(--mute)}
+.mh h2{margin:0;font-size:clamp(24px,3vw,36px);font-weight:900;letter-spacing:-.02em;line-height:1.08;text-wrap:balance}
+.take{background:var(--paper);border:1.5px solid var(--line);border-left:5px solid var(--acc);border-radius:0 10px 10px 0;padding:12px 16px;font-weight:700;font-size:17px;line-height:1.45;margin:14px 0 18px;max-width:900px}
+.mgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start}
+.figcol{}
+.stepbar{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.build{border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 12px;font-weight:700;font-size:14px;min-height:36px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0;flex:1}
+.steps button{border:1.5px solid var(--line);background:var(--paper);border-radius:8px;padding:5px 9px;font-size:13.5px;font-weight:600;min-height:36px;color:var(--ink2)}
+.steps button span{font:600 12px 'JetBrains Mono',monospace;color:var(--mute);margin-right:2px}
+.steps button.on{border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+.steps button.on span{color:var(--acc)}
+.stepcap{min-height:3.2em;margin:10px 0;font-size:15px;color:var(--ink2)}
+.stepcap b{color:var(--ink)}
+.figure{display:flex;flex-direction:column;gap:12px}
+.textcol .body p{margin:0 0 14px;max-width:68ch}
+.textcol .body b{font-weight:700}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.acts button{border:1.5px solid var(--ink);background:var(--paper);border-radius:8px;padding:7px 12px;font-weight:600;font-size:14px;min-height:40px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.tags span,.tag{font:600 11.5px 'JetBrains Mono',monospace;color:var(--ink2);border:1px solid var(--line);border-radius:5px;padding:2px 6px;background:var(--bg);overflow-wrap:anywhere}
+.err{color:var(--red);font-weight:600}
+/* math */
+.mathbox{border-top:1.5px dashed var(--line);margin-top:8px;padding-top:8px}
+.mb{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+.mname{font-weight:800;margin:0 0 6px;font-size:15px}
+.tex.disp{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.where{margin:6px 0;font-size:14px}
+.where div{display:grid;grid-template-columns:minmax(64px,auto) minmax(0,1fr);gap:10px;padding:2px 0}
+.where dt{text-align:right}.where dd{margin:0;color:var(--ink2)}
+.exl{font:600 12px 'JetBrains Mono',monospace;color:var(--mute);margin:8px 0 0}
+.rawtex{font-family:'JetBrains Mono',monospace;font-size:13px}
+/* svg figure vocabulary */
+.fg{display:block;color:var(--ink2);overflow:visible}
+.fg text{font-family:Inter,system-ui,sans-serif}
+.fg text.lb{font-size:14px;font-weight:700;fill:var(--ink)}
+.fg text.sm{font-size:13px;fill:var(--ink2)}
+.fg text.mono{font:600 13px 'JetBrains Mono',monospace;fill:var(--ink)}
+.fg text.acc,.fg .acc{fill:var(--acc)}
+.fg text{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.fg .n{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
+.fg .n.mem{fill:var(--mem)}
+.fg .n.on{stroke:var(--acc);stroke-width:3}
+.fg .ar{stroke:var(--ink2);stroke-width:1.5;fill:none;color:var(--ink2)}
+.fg .ar.on,.fg .arc.on{stroke:var(--acc);color:var(--acc);stroke-width:2.4}
+.fg .ar.dimar{opacity:.3}
+.fg .arc{stroke:var(--ink2);fill:none;stroke-width:1.5;color:var(--ink2)}
+.fg .bus{stroke:var(--line);stroke-width:7;stroke-linecap:round}
+.fg .ax{stroke:var(--ink);stroke-width:1.5}
+.fg .tick{stroke:var(--ink2);stroke-width:1}
+.fg .srcf{stroke:var(--mute);stroke-width:.8}
+.fg .srcband{fill:var(--line)}
+.fg .samp{stroke:var(--ink);stroke-width:2}
+.fg .br{stroke:var(--ink2);stroke-width:1.6;fill:none}
+.fg .br.on{stroke:var(--acc);stroke-width:3}
+.fg .hit{fill:transparent;cursor:pointer}
+.fg .link{stroke:var(--line);stroke-width:1.2}
+.fg .link.on{stroke:var(--acc);stroke-width:2.4}
+.fg .dot{fill:var(--ink2)}.fg .dot.on{fill:var(--acc)}
+.fg .vb{fill:var(--paper);stroke:var(--ink);stroke-width:1.2}
+.fg .vb.on{stroke:var(--acc);stroke-width:2.2}
+.fg .tok{fill:var(--vid);stroke:var(--ink);stroke-width:1.5}
+.fg .tok.on{stroke:var(--acc);stroke-width:2.6}
+.fg .rowl{stroke:var(--line);stroke-width:1}
+.fg .hirow{fill:var(--acc)}
+.fg .cell.t{fill:var(--paper);stroke:var(--line);stroke-width:.6}
+.fg .cell.v{fill:var(--vid);stroke:var(--line);stroke-width:.6}
+.fg .cell.sel{fill:var(--accbg);stroke:var(--acc);stroke-width:1.2}
+.fg .hm{fill:var(--acc)}.fg .hmx{fill:var(--line);opacity:.5}
+.fg .qh{fill:var(--paper);stroke:var(--ink);stroke-width:1}
+.fg .kvh{fill:var(--mem);stroke:var(--ink);stroke-width:1}
+.fg .thin{stroke:var(--mute);stroke-width:.7}
+.fg .plus{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}.fg .plus.on{stroke:var(--acc);stroke-width:2.6}
+.fg .shelf{fill:var(--bg);stroke:var(--line);stroke-width:.4}
+.fg .ctx{fill:var(--paper);stroke:var(--ink2);stroke-width:.3}
+.fg .cv{fill:var(--mem);stroke:var(--memink);stroke-width:.2}
+.fg .cg{fill:var(--acc)}
+.fg .newcol{stroke:var(--acc);stroke-width:2;stroke-dasharray:3 3}
+.fg .wband{fill:var(--vid)}
+.fg .kvarea{fill:var(--mem);stroke:var(--memink);stroke-width:1.5}
+.fg .gpu{stroke:var(--red);stroke-width:1.6;stroke-dasharray:6 4}
+.fg .capl{stroke:var(--mute);stroke-dasharray:3 3}
+.fg .lgb{fill:var(--line)}.fg .lgb.on{fill:var(--acc)}
+.fg .probe{stroke:var(--acc);stroke-width:2.5;stroke-dasharray:8 5}
+.fg .pt{stroke:var(--paper);stroke-width:1}.fg .pt.g1{fill:#C62F25}.fg .pt.g2{fill:#2F5DA8}.fg .pt.g3{fill:#E3A813}
+.fg .ax-t{fill:var(--tA)}.fg .ax-h{fill:var(--hA)}.fg .ax-w{fill:var(--wA)}
+.dials .dial circle{fill:var(--paper);stroke-width:1.6}
+.dials .dial line{stroke-width:2;stroke-linecap:round}
+.dials .dial.t circle,.dials .dial.t line{stroke:var(--tA)}
+.dials .dial.h circle,.dials .dial.h line{stroke:var(--hA)}
+.dials .dial.w circle,.dials .dial.w line{stroke:var(--wA)}
+.dials .dial.faint{opacity:.22}
+/* map route */
+.route{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.route .st{display:flex;gap:12px;align-items:center;background:var(--paper);border:1.5px solid var(--ink);border-radius:10px;padding:9px 12px;cursor:pointer}
+.route .st.on{border-color:var(--acc);box-shadow:inset 4px 0 0 var(--acc)}
+.route .sn{font:700 14px 'JetBrains Mono',monospace;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;flex:none}
+.route .st.on .sn{border-color:var(--acc);color:var(--acc)}
+.route .sx{display:flex;flex-direction:column;line-height:1.3}
+.route .sx b{font-size:15px}.route .sx span{font-size:13.5px;color:var(--ink2)}
+.route .ed{border-left:2px solid var(--ink2);margin-left:24px;padding:5px 0 5px 16px;font:600 12.5px 'JetBrains Mono',monospace;color:var(--ink2);position:relative}
+.route .ed::after{content:'';position:absolute;left:-6px;bottom:-1px;border:5px solid transparent;border-top-color:var(--ink2)}
+.route .ed.on{border-color:var(--acc);color:var(--acc)}.route .ed.on::after{border-top-color:var(--acc)}
+.route .ed:last-child::after{display:none}
+.route .kvside{margin:6px 0 0 40px;background:var(--mem);border:1.5px dashed var(--memink);border-radius:10px;padding:8px 12px;font-size:13.5px;color:var(--memink);display:flex;flex-direction:column;cursor:pointer}
+.route .kvside.on{border-style:solid}
+/* frames */
+.frame{position:relative}
+.frame canvas{width:100%;display:block;border-radius:8px;border:1.5px solid var(--ink);cursor:crosshair}
+.frame .dim{position:absolute;left:8px;bottom:8px;background:color-mix(in srgb,var(--paper) 88%,transparent);border:1px solid var(--line);border-radius:5px;padding:1px 7px;font:600 12.5px 'JetBrains Mono',monospace}
+.brick{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:10px}
+.crops{display:flex;gap:6px}
+.crop{width:64px;height:64px;image-rendering:pixelated;border:1.5px solid var(--ink);border-radius:4px}
+.bflow{display:flex;flex-direction:column;gap:3px;font-size:13.5px}
+.arrowtxt{color:var(--ink2)}.arrowtxt.on{color:var(--acc)}
+.vecbar{height:10px;background:var(--line);border-radius:3px;overflow:hidden}.vecbar i{display:block;height:100%;background:var(--acc)}
+.layers{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+.layers .lc{border:1px solid var(--line);background:var(--paper);border-radius:4px;font:600 11.5px 'JetBrains Mono',monospace;padding:4px 0;min-height:30px;color:var(--ink2)}
+.layers .lc.full{background:var(--vid);border-color:var(--ink2);color:var(--ink)}
+.layers .lc.on{border:2px solid var(--acc);color:var(--acc)}
+.thumbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.thumbs.six{grid-template-columns:repeat(3,minmax(0,1fr))}.thumbs.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.thumbs figure{margin:0;cursor:pointer}.thumbs canvas{width:100%;display:block;border-radius:6px;border:1.5px solid var(--line)}
+.thumbs figure.on canvas{border-color:var(--acc)}
+.thumbs figcaption{font-size:12.5px;color:var(--ink2);line-height:1.3;margin-top:3px}
+.meter,.pmass{display:flex;flex-direction:column;gap:6px}
+.mrow,.frow{display:grid;grid-template-columns:minmax(100px,30%) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13.5px}
+.mbar,.fbar{height:12px;background:var(--bg);border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.mbar i,.fbar i{display:block;height:100%;background:var(--ink2)}.mbar i.acc{background:var(--acc)}
+.mv,.fv{font:600 12.5px 'JetBrains Mono',monospace;white-space:nowrap;text-align:right}
+.funnel{display:flex;flex-direction:column;gap:6px}
+.frow.on .fbar i{background:var(--acc)}.frow.mem .fbar i{background:var(--memink)}
+/* token strip */
+.strip{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.tk{border:1.5px solid var(--line);background:var(--paper);border-radius:5px;padding:2px 6px;font:500 12.5px 'JetBrains Mono',monospace;min-height:30px;white-space:pre}
+.tk.sp{border-style:dashed;border-color:var(--ink2);background:var(--bg)}
+.tk.on{border:2px solid var(--acc);color:var(--acc)}
+.vslice{display:inline-flex;flex-direction:column;gap:2px;border:1.5px solid var(--ink2);border-radius:6px;padding:4px;background:var(--bg)}
+.vslice.filled{background:var(--vid)}
+.vt{font:600 11.5px 'JetBrains Mono',monospace;color:var(--ink2)}
+.vs{display:grid;grid-template-columns:repeat(var(--cols),5px);gap:1px}
+.vs i{width:5px;height:5px;background:var(--line);border-radius:1px;cursor:pointer}
+.vslice.filled .vs i{background:var(--ink2)}
+.vs i.on{background:var(--acc)!important;outline:2px solid var(--acc)}
+.more{font:600 12px 'JetBrains Mono',monospace;color:var(--mute);padding:0 6px}
+.info{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;margin:0}
+.picker{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.trip{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.trip span{font:600 13px 'JetBrains Mono',monospace;border:1.5px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--paper)}
+.trip .t{border-color:var(--tA)}.trip .h{border-color:var(--hA)}.trip .w{border-color:var(--wA)}
+.trip .kind{border:0;background:none;padding-left:0;color:var(--ink2)}
+.budget{display:flex;flex-direction:column;gap:2px;background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.budget b{font-family:'JetBrains Mono',monospace}.budget .acc{color:var(--acc)}
+.pcount{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13.5px;color:var(--ink2)}.pcount b{font-family:'JetBrains Mono',monospace;color:var(--ink)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{border:1.5px solid var(--ink);background:var(--paper);border-radius:8px;padding:6px 10px;font-weight:600;font-size:13.5px;min-height:38px}
+.sw.ctx,.sw.cv,.sw.cg{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin:0 3px 0 8px;min-height:0;border:1px solid var(--ink2)}
+.sw.ctx{background:var(--paper)}.sw.cv{background:var(--mem)}.sw.cg{background:var(--acc)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-size:13.5px}
+.card b{font-size:15px}.card .k{font:600 12.5px 'JetBrains Mono',monospace;color:var(--ink2)}
+.card.mem{background:var(--mem);border-color:var(--memink);color:var(--memink)}
+.typed{display:flex;flex-wrap:wrap;gap:3px;font:500 13px 'JetBrains Mono',monospace}
+.ot{border:1px solid var(--line);border-radius:4px;padding:1px 5px;background:var(--paper);white-space:pre}
+.ot.dg{border-color:var(--ink2)}.ot.fut{opacity:.25}.ot.on{border:2px solid var(--acc);color:var(--acc)}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{border:1.5px solid var(--line);background:var(--paper);border-radius:8px;padding:6px 14px;font-weight:700;min-height:40px}
+.seg button.on{border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+.qa p{margin:4px 0;font-size:14px}.role{font:600 12px 'JetBrains Mono',monospace;color:var(--mute);margin-right:6px}
+.ansr .mono{white-space:pre-wrap;font-size:12.5px}
+.scroll{overflow-x:auto}
+.cmp{border-collapse:collapse;width:100%;font-size:13.5px}
+@media(max-width:600px){.cmp{table-layout:fixed;font-size:12.5px}.cmp td,.cmp th{padding:5px 4px;overflow-wrap:anywhere}.cmp td:first-child{white-space:normal;width:28%}}
+.cmp th,.cmp td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.cmp th{font-weight:800}.cmp td:first-child{color:var(--ink2);white-space:nowrap}
+.cmp tr.on td{background:var(--accbg)}.cmp tr.sub td{font:600 12.5px 'JetBrains Mono',monospace;color:var(--mute);padding-top:12px}
+/* ask */
+.askfab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:30;box-shadow:0 2px 0 var(--ink)}
+.askpanel{position:fixed;z-index:40;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));width:min(460px,calc(100vw - 24px));max-height:min(82vh,760px);display:flex;flex-direction:column;background:var(--paper);border:1.5px solid var(--ink);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.askhead{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.askhead b{font-size:15px}.askhead span{font-size:13px;color:var(--ink2);flex:1}
+.thread{overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:12px;flex:1}
+.qa1 .uq{margin:0;font-weight:700;font-size:14.5px}
+.ans{font-size:14.5px;line-height:1.55}.ans p{margin:6px 0}.ans ul{margin:6px 0;padding-left:20px}
+.askfoot{border-top:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.askfoot textarea{width:100%;font:16px/1.45 Inter,sans-serif;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);color:var(--ink);resize:vertical;min-height:64px}
+.askrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.askerr{color:var(--red);font-size:13px;min-height:1em;margin:0}
+#mic.on{border-color:var(--red);color:var(--red)}
+.saved{max-height:260px;overflow-y:auto;font-size:14px;padding:0 12px 10px}
+.saved summary{cursor:pointer;padding:4px 0}
+footer{max-width:1320px;margin:0 auto;padding:24px max(16px,4vw) 90px;font-size:14px;color:var(--ink2)}
+footer h2{font-size:18px;color:var(--ink)}
+footer li{margin:4px 0}
+@media (max-width:900px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .mgrid{grid-template-columns:minmax(0,1fr)}
+  .figcol{position:static}
+  html{scroll-padding-top:96px}
+}
+@media (max-width:600px){
+  .ro{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ctrl{grid-template-columns:minmax(0,1fr)}
+  .layers{grid-template-columns:repeat(8,minmax(0,1fr))}
+  .thumbs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .thumbs.six,.thumbs.three{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .mini{display:none}
+  .take{font-size:16px}
+  .brick{grid-template-columns:minmax(0,1fr)}
+  .mrow,.frow{grid-template-columns:minmax(90px,34%) minmax(0,1fr) auto}
+  .askpanel{left:8px;right:8px;width:auto;bottom:8px;max-height:86vh}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="topin">
+    <span class="brand">Qwen2.5-VL lab</span>
+    <span class="mini" id="mini"></span>
+    <span class="tright">
+      <label class="sw" for="mathsw"><input id="mathsw" type="checkbox"> Math</label>
+      <a class="pill" href="#" target="_blank" rel="noopener">Real tensors ↗</a>
+    </span>
+  </div>
+  <nav class="chapnav" id="chapnav" aria-label="Chapters"></nav>
+</header>
+
+<section class="hero">
+  <div>
+    <h1>Qwen2.5-VL, from pixels to KV cache</h1>
+    <p class="lede">Thirteen chapters that follow one video through the model: how it is cut, encoded, merged, positioned, read by 36 decoder layers and kept in the KV cache. Every number on this page is computed from the model's real preprocessing code and config for the video you set here.</p>
+    <div class="panel">
+      <h3>Your video</h3>
+      <div class="ctrl"><label>Resolution</label><div class="chips" id="res">
+        <button data-w="640" data-h="360">640×360</button><button data-w="854" data-h="480">854×480</button><button data-w="1280" data-h="720">1280×720</button><button data-w="1920" data-h="1080">1920×1080</button></div></div>
+      <div class="ctrl"><label for="dur">Duration</label><div class="rng"><input id="dur" type="range" min="2" max="120" step="1" value="10"><b id="dur-v" class="mono">10 s</b></div></div>
+      <div class="ctrl"><label for="srcfps">Source fps</label><div class="rng"><select id="srcfps"><option>24</option><option>25</option><option selected>30</option><option>60</option></select>
+        <label for="fps" style="margin-left:8px;font-weight:600;color:var(--ink2)">Sample fps</label><select id="fps"><option>0.5</option><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div></div>
+      <div class="ro" id="ro"></div>
+    </div>
+  </div>
+  <div class="heropic">
+    <canvas id="herocv" aria-label="The example clip as the model sees it: each square is one LLM token"></canvas>
+    <div class="herobar"><button class="pill" id="heroplay">Play slices</button><input id="heroslice" type="range" min="0" max="9" step="1" value="0" aria-label="Slice"></div>
+    <p class="cap" id="herocap"></p>
+    <p class="note">The street clip is drawn by this page, not real footage. Each chapter has a stepper (tap a step, or Build ▸), live figures, a Math switch at the top, and an Ask button. Tags under each chapter say where every claim comes from: FROM REPORT, FROM CONFIG, FROM CODE, COMPUTED, STANDARD, ILLUSTRATIVE or NOT FIXED YET.</p>
+  </div>
+</section>
+
+<main id="chapters"></main>
+
+<footer>
+  <h2>Sources</h2>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2502.13923">Qwen2.5-VL Technical Report</a> (arXiv 2502.13923): architecture, window attention, absolute-time MRoPE, coordinates, Table 1. Where Table 1 and the released config differ (LLM intermediate size 4,864 vs 11,008; ViT 3,456 vs 3,420; vocabulary 151,646 vs 151,936), this page uses the config, because the weights have those shapes.</li>
+    <li><a href="https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct">Qwen2.5-VL-3B-Instruct</a> config.json: every layer size and token id.</li>
+    <li><a href="https://pypi.org/project/qwen-vl-utils/">qwen-vl-utils 0.0.14</a>: frame sampling and resizing (the engine on this page reproduces it exactly).</li>
+    <li><a href="https://github.com/huggingface/transformers/tree/main/src/transformers/models/qwen2_5_vl">transformers 5.24.1 qwen2_5_vl</a> and <a href="https://github.com/QwenLM/Qwen2.5-VL/blob/main/qwen-vl-finetune/qwenvl/data/rope2d.py">QwenLM rope2d.py</a>: window index, merger, MRoPE positions, cache update after RoPE.</li>
+    <li><a href="https://arxiv.org/abs/2511.21631">Qwen3-VL Technical Report</a> (arXiv 2511.21631) and the Qwen3-VL-4B-Instruct config: chapter 12.</li>
+  </ul>
+</footer>
+
+<button class="pill pri askfab" id="askbtn" hidden>Ask</button>
+<p id="noask" hidden class="cap" style="position:fixed;right:16px;bottom:12px;margin:0">Ask is available when this page is opened in Claude.</p>
+<div class="askpanel" id="askpanel" hidden role="dialog" aria-label="Ask about this chapter">
+  <div class="askhead"><b>Ask</b><span id="askch"></span><button class="pill" id="newq" title="Start a new conversation">New</button><button class="pill" id="askclose" aria-label="Close">✕</button></div>
+  <div class="thread" id="thread" aria-live="polite"></div>
+  <div class="askfoot">
+    <label for="q" class="cap" style="margin:0">Your question (formulas come back typeset)</label>
+    <textarea id="q" placeholder="Ask anything about this chapter"></textarea>
+    <p class="askerr" id="askerr"></p>
+    <div class="askrow"><button class="pill pri" id="send">Ask</button><button class="pill" id="mic" hidden>Speak</button><button class="pill" id="savedtgl">Saved questions</button></div>
+  </div>
+  <div class="saved" id="saved" hidden></div>
+</div>
+
+<script src="vendor/katex/katex.min.js"></script>
+<script>/* engine.js */
+/* Engine: the real token, position and memory arithmetic of Qwen2.5-VL-3B (and Qwen3-VL-4B for comparison).
+   Mirrors qwen-vl-utils 0.0.14 (smart_resize, smart_nframes, fetch_video budget) and the official
+   MRoPE rule (QwenLM rope2d.get_rope_index_25). Tested against tools/reference_numbers.py. */
+(function (root) {
+  'use strict';
+
+  const MODELS = {
+    q25: {
+      id: 'q25', name: 'Qwen2.5-VL-3B',
+      patch: 14, tPatch: 2, merge: 2, factor: 28,
+      vit: { depth: 32, hidden: 1280, heads: 16, headDim: 80, inter: 3420, windowPx: 112, fullAtt: [7, 15, 23, 31], ropeTheta: 1e4 },
+      merger: { inDim: 5120, hidden: 5120, out: 2048 },
+      llm: { layers: 36, hidden: 2048, heads: 16, kvHeads: 2, headDim: 128, inter: 11008, vocab: 151936,
+             ropeTheta: 1e6, mropeSection: [16, 24, 24], interleaved: false, maxPos: 128000, tied: true },
+      tokensPerSecond: 2, timestampsInText: false, deepstack: null,
+      params: { vit: 668684288, llm: 3085938688, total: 3754622976 }
+    },
+    q3: {
+      id: 'q3', name: 'Qwen3-VL-4B',
+      patch: 16, tPatch: 2, merge: 2, factor: 32,
+      vit: { depth: 24, hidden: 1024, heads: 16, headDim: 64, inter: 4096, windowPx: null, fullAtt: null, ropeTheta: null },
+      merger: { inDim: 4096, hidden: 4096, out: 2560 },
+      llm: { layers: 36, hidden: 2560, heads: 32, kvHeads: 8, headDim: 128, inter: 9728, vocab: 151936,
+             ropeTheta: 5e6, mropeSection: [24, 20, 20], interleaved: true, maxPos: 262144, tied: null },
+      tokensPerSecond: null, timestampsInText: true, deepstack: [5, 11, 17],
+      params: null
+    }
+  };
+
+  const VIDEO = { FPS: 2.0, FRAME_FACTOR: 2, FPS_MIN_FRAMES: 4, FPS_MAX_FRAMES: 768,
+                  VIDEO_MIN_TOKEN_NUM: 128, VIDEO_MAX_TOKEN_NUM: 768, MODEL_SEQ_LEN: 128000 };
+
+  /* Python's round(): round half to even on the double value. */
+  function pyRound(x) {
+    const f = Math.floor(x), d = x - f;
+    if (d > 0.5) return f + 1;
+    if (d < 0.5) return f;
+    return (f % 2 === 0) ? f : f + 1;
+  }
+  const roundBy = (n, f) => pyRound(n / f) * f;
+  const ceilBy = (n, f) => Math.ceil(n / f) * f;
+  const floorBy = (n, f) => Math.floor(n / f) * f;
+
+  /* qwen_vl_utils.smart_resize */
+  function smartResize(height, width, factor, minPixels, maxPixels) {
+    if (Math.max(height, width) / Math.min(height, width) > 200) throw new Error('aspect ratio over 200');
+    let hBar = Math.max(factor, roundBy(height, factor));
+    let wBar = Math.max(factor, roundBy(width, factor));
+    if (hBar * wBar > maxPixels) {
+      const beta = Math.sqrt((height * width) / maxPixels);
+      hBar = floorBy(height / beta, factor);
+      wBar = floorBy(width / beta, factor);
+    } else if (hBar * wBar < minPixels) {
+      const beta = Math.sqrt(minPixels / (height * width));
+      hBar = ceilBy(height * beta, factor);
+      wBar = ceilBy(width * beta, factor);
+    }
+    return [hBar, wBar];
+  }
+
+  /* qwen_vl_utils.smart_nframes (fps branch) */
+  function smartNframes(totalFrames, videoFps, fps) {
+    const minFrames = ceilBy(VIDEO.FPS_MIN_FRAMES, VIDEO.FRAME_FACTOR);
+    const maxFrames = floorBy(Math.min(VIDEO.FPS_MAX_FRAMES, totalFrames), VIDEO.FRAME_FACTOR);
+    let n = totalFrames / videoFps * fps;
+    n = Math.min(Math.min(Math.max(n, minFrames), maxFrames), totalFrames);
+    n = floorBy(n, VIDEO.FRAME_FACTOR);
+    if (!(VIDEO.FRAME_FACTOR <= n && n <= totalFrames)) throw new Error('video too short for 2 frames');
+    return n;
+  }
+
+  /* torch.linspace(0, total-1, n).round() */
+  function frameIndices(total, n) {
+    if (n === 1) return [0];
+    const step = (total - 1) / (n - 1);
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(pyRound(i * step));
+    return out;
+  }
+
+  /* Full plan for one video + prompt.  textBefore = text tokens before <|vision_start|>,
+     textAfter = tokens after <|vision_end|> up to and including "assistant\n". */
+  function videoPlan(opts) {
+    const m = MODELS[opts.model || 'q25'];
+    const width = opts.width, height = opts.height, duration = opts.duration, srcFps = opts.srcFps, fps = opts.fps;
+    const textBefore = opts.textBefore == null ? 14 : opts.textBefore;
+    const textAfter = opts.textAfter == null ? 15 : opts.textAfter;
+    const generated = opts.generated || 0;
+    const factor = m.factor;
+    const totalFrames = Math.round(duration * srcFps);
+    const nframes = smartNframes(totalFrames, srcFps, fps);
+    const idx = frameIndices(totalFrames, nframes);
+    const sampleFps = nframes / Math.max(totalFrames, 1e-6) * srcFps;
+    const minPixels = VIDEO.VIDEO_MIN_TOKEN_NUM * factor * factor;
+    const totalPixels = VIDEO.MODEL_SEQ_LEN * factor * factor * 0.9;
+    const maxPixels = Math.max(Math.min(VIDEO.VIDEO_MAX_TOKEN_NUM * factor * factor, totalPixels / nframes * VIDEO.FRAME_FACTOR),
+                               Math.floor(minPixels * 1.05));
+    const [rh, rw] = smartResize(height, width, factor, minPixels, maxPixels);
+    const gridT = nframes / m.tPatch, gridH = rh / m.patch, gridW = rw / m.patch;
+    const llmH = gridH / m.merge, llmW = gridW / m.merge;
+    const tokensPerSlice = llmH * llmW;
+    const videoTokens = gridT * tokensPerSlice;
+    const patches = gridT * gridH * gridW;
+    const secondPerGrid = m.tPatch / sampleFps;
+    // per-slice timestamps (seconds): mean of the two frames' source times
+    const sliceTimes = [];
+    for (let k = 0; k < gridT; k++) sliceTimes.push((idx[2 * k] + idx[2 * k + 1]) / 2 / srcFps);
+    let tPos = [], start = textBefore + 1, nextOfficial, nextTf524, extraText = 0, perSliceExtra = 0;
+    if (m.id === 'q25') {
+      const interval = secondPerGrid * m.tokensPerSecond;
+      for (let k = 0; k < gridT; k++) tPos.push(Math.floor(k * interval));
+      nextOfficial = Math.max(tPos[gridT - 1], llmH - 1, llmW - 1) + start + 1;
+      nextTf524 = start + Math.floor(Math.max(gridH, gridW) / 2);
+    } else {
+      // Qwen3-VL: each temporal patch = "<x.x seconds>" text + <|vision_start|> + tokens + <|vision_end|>
+      perSliceExtra = 0;
+      for (let k = 0; k < gridT; k++) {
+        const ts = sliceTimes[k].toFixed(1);
+        perSliceExtra += timestampTokens(ts) + 2;
+      }
+      extraText = perSliceExtra - 2; // the outer vision_start/end of q25 layout are not used
+      nextOfficial = null; nextTf524 = null;
+    }
+    const seqLen = (m.id === 'q25')
+      ? textBefore + 1 + videoTokens + 1 + textAfter
+      : textBefore + videoTokens + perSliceExtra + textAfter;
+    const kvPerToken = kvBytesPerToken(m);
+    return {
+      model: m.id, width, height, duration, srcFps, fps, totalFrames, nframes, frameIdx: idx, sampleFps,
+      minPixels, maxPixels, rh, rw, gridT, gridH, gridW, llmH, llmW, tokensPerSlice, videoTokens, patches,
+      secondPerGrid, sliceTimes, tPos, start, nextOfficial, nextTf524, textBefore, textAfter, extraText,
+      seqLen, generated, totalTokens: seqLen + generated, kvPerToken, kvBytes: (seqLen + generated) * kvPerToken
+    };
+  }
+
+  /* Approximate token count of "<3.0 seconds>" (digits are single tokens in the Qwen tokenizer). */
+  function timestampTokens(ts) { return ts.replace('.', '').length + 4; }
+
+  function kvBytesPerToken(m, bytes) { const b = bytes || 2; return 2 * m.llm.layers * m.llm.kvHeads * m.llm.headDim * b; }
+
+  function imagePlan(width, height, model) {
+    const m = MODELS[model || 'q25'];
+    const [rh, rw] = smartResize(height, width, m.factor, 4 * m.factor * m.factor, 16384 * m.factor * m.factor);
+    const gh = rh / m.patch, gw = rw / m.patch;
+    return { rh, rw, gridH: gh, gridW: gw, tokens: (gh / m.merge) * (gw / m.merge) };
+  }
+
+  /* Window layout of one temporal slice (ViT window attention), in merged-token units of 4x4 = 8x8 patches. */
+  function windows(plan) {
+    const m = MODELS[plan.model];
+    const ws = m.vit.windowPx / m.merge / m.patch; // 4 merged tokens = 8 patches
+    const out = [];
+    for (let r = 0; r < plan.llmH; r += ws) {
+      for (let c = 0; c < plan.llmW; c += ws) {
+        const h = Math.min(ws, plan.llmH - r), w = Math.min(ws, plan.llmW - c);
+        out.push({ r, c, h, w, patches: h * w * 4 });
+      }
+    }
+    return out;
+  }
+
+  /* attention pairs per slice: windowed vs full */
+  function vitCost(plan) {
+    const n = plan.gridH * plan.gridW;
+    const win = windows(plan).reduce((a, w) => a + w.patches * w.patches, 0);
+    return { patchesPerSlice: n, fullPairs: n * n, windowPairs: win, windows: windows(plan).length };
+  }
+
+  /* MRoPE (t,h,w) of the k-th video token (0-based within the video block) */
+  function videoTokenPos(plan, k) {
+    const per = plan.tokensPerSlice;
+    const s = Math.floor(k / per), r = Math.floor((k % per) / plan.llmW), c = k % plan.llmW;
+    return { slice: s, row: r, col: c, t: plan.tPos[s] + plan.start, h: r + plan.start, w: c + plan.start };
+  }
+
+  /* rotation angle (radians) of frequency pair j for a given (t,h,w) under the model's MRoPE layout */
+  function mropeAxis(m, j) {
+    const [st, sh, sw] = m.llm.mropeSection;
+    if (!m.llm.interleaved) return j < st ? 't' : (j < st + sh ? 'h' : 'w');
+    // Qwen3-VL interleaved: j%3==1 -> h (j < 3*sh), j%3==2 -> w (j < 3*sw), else t
+    if (j % 3 === 1 && j < 3 * sh) return 'h';
+    if (j % 3 === 2 && j < 3 * sw) return 'w';
+    return 't';
+  }
+  function invFreq(m, j) { return Math.pow(m.llm.ropeTheta, -2 * j / m.llm.headDim); }
+
+  function fmtBytes(b) {
+    if (b >= 1024 ** 3) return (b / 1024 ** 3).toFixed(2) + ' GiB';
+    if (b >= 1024 ** 2) return (b / 1024 ** 2).toFixed(1) + ' MiB';
+    if (b >= 1024) return (b / 1024).toFixed(1) + ' KiB';
+    return b + ' B';
+  }
+  const fmtInt = n => Math.round(n).toLocaleString('en-US');
+
+  const api = { MODELS, VIDEO, pyRound, smartResize, smartNframes, frameIndices, videoPlan, imagePlan, windows, vitCost,
+                videoTokenPos, mropeAxis, invFreq, kvBytesPerToken, timestampTokens, fmtBytes, fmtInt };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+;
+/* scene.js */
+/* The running example: an original, drawn street scene (no real footage).
+   Three large objects with known tracks, so every figure can show where they land in patches and tokens. */
+(function (root) {
+  'use strict';
+  const BASE_W = 640, BASE_H = 360;
+
+  // piecewise-linear keyframes in base 640x360 coordinates: [t, x]
+  const OBJECTS = [
+    { id: 1, name: 'red car', color: '#C62F25', dark: '#7E1B14', y: 238, w: 124, h: 50,
+      keys: [[0, 20], [3, 250], [5, 250], [10, 500]] },
+    { id: 2, name: 'blue car', color: '#2F5DA8', dark: '#1B386A', y: 190, w: 118, h: 46, flip: true,
+      keys: [[0, 500], [10, 20]] },
+    { id: 3, name: 'yellow van', color: '#E3A813', dark: '#8C6406', y: 132, w: 132, h: 58, van: true,
+      keys: [[0, 430], [10, 430]] }
+  ];
+
+  function xAt(o, t) {
+    const k = o.keys;
+    if (t <= k[0][0]) return k[0][1];
+    for (let i = 1; i < k.length; i++) {
+      if (t <= k[i][0]) { const a = k[i - 1], b = k[i]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); }
+    }
+    return k[k.length - 1][1];
+  }
+  /* box in base coordinates at time t (seconds): [x1, y1, x2, y2]; time wraps after 10 s so long videos keep moving */
+  function boxAt(o, t) {
+    const tt = t % 10.0001;
+    const x = xAt(o, tt);
+    return [x, o.y, x + o.w, o.y + o.h];
+  }
+
+  function drawCar(g, o, t, sx, sy) {
+    const [x1, y1, x2, y2] = boxAt(o, t);
+    const X = x1 * sx, Y = y1 * sy, W = (x2 - x1) * sx, H = (y2 - y1) * sy;
+    g.fillStyle = 'rgba(0,0,0,0.18)';
+    g.fillRect(X + W * 0.04, Y + H * 0.9, W * 0.94, H * 0.16);
+    g.fillStyle = o.color;
+    if (o.van) {
+      g.fillRect(X, Y, W, H * 0.82);
+      g.fillStyle = 'rgba(255,255,255,0.75)';
+      const front = o.flip ? X + W * 0.06 : X + W * 0.72;
+      g.fillRect(front, Y + H * 0.12, W * 0.22, H * 0.3);
+    } else {
+      g.fillRect(X, Y + H * 0.38, W, H * 0.44);
+      g.beginPath();
+      g.moveTo(X + W * 0.2, Y + H * 0.4); g.lineTo(X + W * 0.32, Y + H * 0.06);
+      g.lineTo(X + W * 0.7, Y + H * 0.06); g.lineTo(X + W * 0.84, Y + H * 0.4); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.78)';
+      g.fillRect(X + W * 0.35, Y + H * 0.14, W * 0.15, H * 0.22);
+      g.fillRect(X + W * 0.53, Y + H * 0.14, W * 0.14, H * 0.22);
+    }
+    g.fillStyle = '#1A1A1A';
+    const r = H * 0.16;
+    for (const cx of [X + W * 0.22, X + W * 0.78]) { g.beginPath(); g.arc(cx, Y + H * 0.84, r, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = o.dark;
+    g.fillRect(o.flip ? X + W * 0.02 : X + W * 0.93, Y + H * 0.5, W * 0.05, H * 0.1);
+  }
+
+  /* draw the scene at time t into a 2D context of size W x H */
+  function draw(g, W, H, t) {
+    const sx = W / BASE_W, sy = H / BASE_H;
+    g.fillStyle = '#BFD3DE'; g.fillRect(0, 0, W, H);                // sky
+    const blds = [[0, 40, 90, 110, '#9AA4AE'], [90, 18, 80, 132, '#B7AE9F'], [170, 52, 110, 98, '#A5998A'],
+                  [280, 28, 70, 122, '#8E99A4'], [350, 60, 120, 90, '#B5A68F'], [470, 30, 90, 120, '#9CA7B1'], [560, 48, 80, 102, '#AD9F8B']];
+    for (const [x, y, w, h, c] of blds) {
+      g.fillStyle = c; g.fillRect(x * sx, y * sy, w * sx, h * sy);
+      g.fillStyle = 'rgba(255,255,255,0.35)';
+      for (let wy = y + 10; wy < y + h - 14; wy += 18) for (let wx = x + 8; wx < x + w - 12; wx += 16) g.fillRect(wx * sx, wy * sy, 7 * sx, 9 * sy);
+    }
+    g.fillStyle = '#CFCAC0'; g.fillRect(0, 150 * sy, W, 32 * sy);   // far sidewalk
+    g.fillStyle = '#5C6066'; g.fillRect(0, 182 * sy, W, 118 * sy);  // road
+    g.fillStyle = '#E9E4D6';
+    for (let x = 0; x < BASE_W; x += 60) g.fillRect(x * sx, 238 * sy, 34 * sx, 3 * sy); // lane marks
+    g.fillStyle = '#CFCAC0'; g.fillRect(0, 300 * sy, W, 60 * sy);   // near sidewalk
+    g.fillStyle = '#B4AEA2'; g.fillRect(0, 300 * sy, W, 4 * sy);
+    // traffic light (why the red car waits from 3 s to 5 s)
+    const tt = t % 10.0001, red = tt >= 2.6 && tt < 5;
+    g.fillStyle = '#2A2C30'; g.fillRect(392 * sx, 248 * sy, 6 * sx, 56 * sy); g.fillRect(384 * sx, 226 * sy, 22 * sx, 26 * sy);
+    g.fillStyle = red ? '#E2382B' : '#4D2321'; g.beginPath(); g.arc(395 * sx, 233 * sy, 4.5 * sx, 0, 7); g.fill();
+    g.fillStyle = red ? '#1F3A25' : '#3CC266'; g.beginPath(); g.arc(395 * sx, 245 * sy, 4.5 * sx, 0, 7); g.fill();
+    // pedestrian
+    const px = 90 + 16 * (tt), py = 306;
+    g.fillStyle = '#3C3A55'; g.fillRect((px) * sx, (py + 14) * sy, 10 * sx, 22 * sy);
+    g.fillStyle = '#E0B08A'; g.beginPath(); g.arc((px + 5) * sx, (py + 8) * sy, 6 * sx, 0, 7); g.fill();
+    for (const o of [OBJECTS[2], OBJECTS[1], OBJECTS[0]]) drawCar(g, o, t, sx, sy);
+  }
+
+  /* offscreen render, reused */
+  const cache = new Map();
+  function canvasAt(W, H, t) {
+    const key = W + 'x' + H + '@' + t.toFixed(3);
+    if (cache.has(key)) return cache.get(key);
+    const c = (typeof document !== 'undefined') ? document.createElement('canvas') : null;
+    if (!c) return null;
+    c.width = W; c.height = H;
+    draw(c.getContext('2d'), W, H, t);
+    if (cache.size > 80) cache.delete(cache.keys().next().value);
+    cache.set(key, c);
+    return c;
+  }
+
+  /* which merged-token cells (row, col) an object covers in a resized frame of rw x rh */
+  function tokenCells(o, t, rw, rh, cell) {
+    const sx = rw / BASE_W, sy = rh / BASE_H;
+    const [x1, y1, x2, y2] = boxAt(o, t);
+    const c1 = Math.floor(x1 * sx / cell), c2 = Math.floor((x2 * sx - 0.01) / cell);
+    const r1 = Math.floor(y1 * sy / cell), r2 = Math.floor((y2 * sy - 0.01) / cell);
+    const out = [];
+    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) out.push([r, c]);
+    return out;
+  }
+
+  root.Scene = { BASE_W, BASE_H, OBJECTS, boxAt, draw, canvasAt, tokenCells };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+;
+/* content.js */
+/* Lab content. {{name}} placeholders are filled with live numbers from the engine (your video settings).
+   Tags: FROM REPORT = Qwen2.5-VL report (arXiv 2502.13923), FROM CONFIG = released config.json,
+   FROM CODE = qwen-vl-utils 0.0.14 / transformers 5.24.1 / QwenLM fine-tune code, STANDARD = textbook background,
+   ILLUSTRATIVE = invented example, NOT FIXED YET = open question. */
+(function (root) {
+  'use strict';
+  const PARTS = [
+    { id: 'A', name: 'Video in' }, { id: 'B', name: 'Inside the decoder' }, { id: 'C', name: 'Memory' },
+    { id: 'D', name: 'Answers out' }, { id: 'E', name: 'Bridges' }
+  ];
+
+  const MODS = [
+  /* ---------------------------------------------------------------- 01 */
+  {
+    id: 'map', num: '01', part: 'A', title: 'The whole route, end to end',
+    take: 'Two networks glued by a small MLP: a vision encoder turns 2-frame slices into vectors, and a language model reads them as if they were words.',
+    body: `
+<p>Picture our running example: a {{dur}}-second street clip, {{W}}×{{H}} pixels, {{srcFps}} frames per second. Before the model can say anything about the red car, that clip has to become a list of vectors, the only thing a language model can read.</p>
+<p>The route has eight stations. A <b>sampler</b> keeps {{n}} of the {{total}} frames. A <b>patch cutter</b> slices each pair of frames into 3D bricks of 2×14×14 pixels. The <b>vision encoder</b> (a 32-layer transformer, about 0.67 billion parameters with the merger) turns each brick into a 1,280-number vector. The <b>merger</b> squeezes every 2×2 group of neighbours into one 2,048-number token. Those video tokens are spliced into the chat text, given 3D positions, and pushed through the <b>decoder</b>: 36 identical layers that also write the <b>KV cache</b>, the model's running memory. Finally the <b>output head</b> turns the last vector into a score for each of 151,936 possible next tokens.</p>
+<p>Tap any station to jump to its chapter. The numbers on the arrows are live: change the video in <i>Your video</i> and watch every shape downstream change with it.</p>`,
+    steps: [
+      ['Video file', 'The raw clip: {{total}} frames of {{W}}×{{H}}×3 numbers.'],
+      ['Sample', 'Keep {{n}} frames at about {{fps}} fps, and resize each to {{rw}}×{{rh}}.'],
+      ['Cut', 'Pairs of frames become {{patches}} bricks of 2×14×14 px.'],
+      ['Encode', 'The vision encoder turns each brick into 1,280 numbers.'],
+      ['Merge', 'Each 2×2 group of bricks becomes one 2,048-number token: {{vtok}} video tokens.'],
+      ['Splice', 'Video tokens join the chat text: one sequence of {{seq}} vectors, each with (t, h, w) positions.'],
+      ['Decode', '36 layers read the sequence; every layer stores keys and values in the KV cache ({{kv}}).'],
+      ['Answer', 'The output head scores 151,936 tokens; one is picked, appended, and the loop repeats.']
+    ],
+    math: [
+      { name: 'Qwen2.5-VL forward pass, as one composition', tex: String.raw`y_{t+1} \sim \operatorname{softmax}\!\Big(E\,\operatorname{RMSNorm}\big(\mathcal{D}_{36}\circ\cdots\circ\mathcal{D}_{1}\big(\big[\,E[\text{text}]\;;\;\mathcal{M}(\mathcal{V}(P(x)))\,\big]\big)_{t}\big)\Big)`,
+        where: [['x', 'the sampled, resized video'], ['P', 'patch cutter (2×14×14 bricks)'], ['\\mathcal{V}', 'vision encoder, 32 blocks'], ['\\mathcal{M}', 'merger MLP (2×2 → 1)'], ['E', 'the 151,936 × 2,048 embedding table, also used as the output head (tied)'], ['\\mathcal{D}_\\ell', 'decoder layer ℓ (attention + MLP)'], ['y_{t+1}', 'the next token']],
+        example: p => String.raw`\underbrace{${p.n}\times ${p.rh}\times ${p.rw}\times 3}_{\text{frames}} \to \underbrace{${fmt(p.patches)}\times 1176}_{\text{bricks}} \to \underbrace{${fmt(p.patches)}\times 1280}_{\mathcal{V}} \to \underbrace{${fmt(p.videoTokens)}\times 2048}_{\mathcal{M}}` }
+    ],
+    tags: ['FROM REPORT §2.1', 'FROM CONFIG', 'COMPUTED from config', 'ILLUSTRATIVE scene'],
+    say: 'The whole model is two networks glued together. A vision encoder turns pairs of video frames into vectors, a small merger squeezes them, and a 36-layer language model reads them like words, writing its running memory, the KV cache, as it goes.'
+  },
+  /* ---------------------------------------------------------------- 02 */
+  {
+    id: 'patches', num: '02', part: 'A', title: 'Pixels to patches: the first squeeze',
+    take: 'Time is squeezed twice (sampling, then pairing frames) and space is cut into 14×14 bricks. One brick holds 2 frames × 14 × 14 pixels × 3 colours = 1,176 numbers.',
+    body: `
+<p><b>Sampling.</b> The model never sees all {{total}} frames. The video loader (qwen-vl-utils) keeps about {{fps}} frames per second, rounded so the count is even: here {{n}} frames, spaced evenly from the first frame to the last. The real rate becomes {{sfps}} fps. There are hard limits: at least 4 frames, at most 768.</p>
+<p><b>Resizing.</b> Every frame is resized so both sides are multiples of 28 (two 14-pixel patches). There is also a pixel budget per frame: between 128 and 768 tokens' worth of pixels, and shrinking further if the clip has many frames. Your {{W}}×{{H}} frames become <b>{{rw}}×{{rh}}</b>. This is where an HD video quietly loses resolution: any frame bigger than 768 tokens' worth (602,112 pixels) is shrunk to fit.</p>
+<p><b>Pairing.</b> Two consecutive sampled frames are glued into one <i>temporal patch</i>, so {{n}} frames become {{gT}} slices, each covering {{sps}} s of video. The report says this "significantly" cuts the number of tokens. The catch: inside a pair, the two moments are fused at the very first layer.</p>
+<p><b>Cutting.</b> Each slice is cut into a {{gH}}×{{gW}} grid of 14×14 bricks: {{pSlice}} per slice, {{patches}} in total. Each brick is unrolled into 1,176 numbers and multiplied by one learned matrix (a 3D convolution with kernel 2×14×14, no bias) to give a <b>1,280-number vector</b>. That vector is the brick's first description of itself.</p>`,
+    steps: [
+      ['Sample', 'Keep {{n}} of {{total}} frames, evenly spaced (about {{fps}} fps).'],
+      ['Pair', 'Glue frames two by two: {{gT}} slices, {{sps}} s each.'],
+      ['Resize', '{{W}}×{{H}} becomes {{rw}}×{{rh}}, multiples of 28, within the pixel budget.'],
+      ['Cut', 'A {{gH}}×{{gW}} grid of 14×14 bricks per slice. Tap a brick.'],
+      ['Embed', '2×3×14×14 = 1,176 numbers × one 1,280×1,176 matrix = a 1,280-number vector.']
+    ],
+    math: [
+      { name: 'Frame-count rule (qwen-vl-utils smart_nframes)', tex: String.raw`n=\operatorname{floor}_2\!\Big(\min\big(\max(\tfrac{N}{f_{\text{src}}}\,f,\;4),\;\min(768,N)\big)\Big)`,
+        where: [['N', 'frames in the source video'], ['f_{\\text{src}}', 'source frame rate'], ['f', 'requested sampling rate (default 2 fps)'], ['\\operatorname{floor}_2', 'round down to an even number']],
+        example: p => String.raw`n=\operatorname{floor}_2\!\big(\min(\max(\tfrac{${p.totalFrames}}{${p.srcFps}}\cdot ${p.fps},4),${Math.min(768, p.totalFrames)})\big)=${p.nframes}` },
+      { name: 'Smart resize (pixel budget per frame)', tex: String.raw`(\hat h,\hat w)=28\cdot\operatorname{round}\!\big(\tfrac{h}{28}\big),\,28\cdot\operatorname{round}\!\big(\tfrac{w}{28}\big)\quad\text{then, if }\hat h\hat w>P_{\max}:\;\hat h=28\big\lfloor \tfrac{h}{28\beta}\big\rfloor,\;\beta=\sqrt{\tfrac{hw}{P_{\max}}}`,
+        where: [['h, w', 'original height and width'], ['P_{\\max}', '\\max(\\min(768\\cdot 28^2,\\; 0.9\\cdot 128000\\cdot 28^2 \\cdot 2/n),\\, 1.05\\cdot 128\\cdot 28^2)'], ['\\beta', 'shrink factor that brings the area under the budget']],
+        example: p => String.raw`${p.width}\times${p.height}\;\to\;${p.rw}\times${p.rh}\quad(P_{\max}=${fmt(Math.round(p.maxPixels))})` },
+      { name: 'Patch embedding (a 3D convolution is one matrix multiply)', tex: String.raw`z_p = W_{pe}\,\operatorname{vec}(x_p),\qquad W_{pe}\in\mathbb{R}^{1280\times 1176},\;x_p\in\mathbb{R}^{3\times 2\times 14\times 14}`,
+        where: [['x_p', 'one brick: 3 colours × 2 frames × 14 × 14 pixels'], ['\\operatorname{vec}', 'unroll into a column of 1,176 numbers'], ['W_{pe}', 'the learned patch-embedding weights (no bias)'], ['z_p', 'the brick\'s 1,280-number vector']],
+        example: p => String.raw`${p.gT}\times${p.gH}\times${p.gW}=${fmt(p.patches)}\text{ bricks}\;\Rightarrow\;Z\in\mathbb{R}^{${fmt(p.patches)}\times 1280}` }
+    ],
+    tags: ['FROM CODE qwen-vl-utils 0.0.14', 'FROM REPORT §2.1.1', 'FROM CONFIG', 'ILLUSTRATIVE scene'],
+    say: 'Time is squeezed twice: first by keeping about two frames per second, then by gluing frames into pairs. Space is cut into fourteen-by-fourteen pixel bricks. Each brick, two frames deep, is 1,176 numbers, and one learned matrix turns it into a 1,280-number vector.'
+  },
+  /* ---------------------------------------------------------------- 03 */
+  {
+    id: 'vit', num: '03', part: 'A', title: 'The vision encoder: 32 blocks, mostly local',
+    take: 'Most blocks only let a brick look inside its own 8×8-brick window. Four blocks look across the whole slice. No block ever looks at another slice.',
+    body: `
+<p>The vision encoder (ViT, vision transformer) is a stack of 32 identical blocks. Each brick vector goes in at 1,280 numbers and comes out at 1,280 numbers; what changes is what those numbers <i>mean</i>. Each block does two things: <b>attention</b>, where every brick gathers information from other bricks, and an <b>MLP</b> (a small two-layer network applied to each brick on its own, here SwiGLU, 1,280 → 3,420 → 1,280). Both are wrapped in RMSNorm (a rescaling step) and added back to the brick's vector.</p>
+<p><b>Window attention.</b> Attention over N bricks costs about N² comparisons. A slice here has {{pSlice}} bricks, so full attention would be {{full}} pairs. Instead, 28 of the 32 blocks split the slice into windows of 112×112 pixels (8×8 bricks) and only compare bricks inside the same window: {{win}} windows, {{wpairs}} pairs, about {{ratio}}× cheaper. Windows at the right and bottom edges are simply smaller, with no padding.</p>
+<p><b>Full attention, four times.</b> Blocks 7, 15, 23 and 31 (counting from 0) let every brick see every other brick in the slice. That is how the left of the frame learns about the right.</p>
+<p><b>The wall between slices.</b> Even the full-attention blocks stop at the edge of one temporal slice: the code gives each slice its own attention segment. So the vision encoder never compares slice 0 with slice 1. The only mixing of time on the vision side is the 2-frame fusion inside each brick. <b>Everything about motion and identity across slices has to be worked out later, inside the language model.</b></p>
+<p>Positions here are 2D rotary (2D RoPE): each brick's query and key vectors are rotated by angles set by its row and column, so attention scores depend on relative position.</p>`,
+    steps: [
+      ['Bricks in', '{{pSlice}} vectors of 1,280 numbers per slice enter block 0.'],
+      ['One block', 'RMSNorm → attention (16 heads × 80) → add; RMSNorm → SwiGLU MLP → add.'],
+      ['Windows', 'Blocks 0–6, 8–14, 16–22, 24–30: attention only inside 8×8-brick windows. Tap a brick.'],
+      ['Full', 'Blocks 7, 15, 23, 31: attention across the whole slice.'],
+      ['Wall', 'No block attends across slices. Time is the language model\'s job.']
+    ],
+    math: [
+      { name: 'Scaled dot-product attention with a window mask', tex: String.raw`\operatorname{Attn}(Q,K,V)=\operatorname{softmax}\!\Big(\frac{QK^{\top}}{\sqrt{80}}+M\Big)V,\qquad M_{ij}=\begin{cases}0 & i,j\text{ in the same window}\\ -\infty & \text{otherwise}\end{cases}`,
+        where: [['Q,K,V', 'queries, keys and values: three projections of the brick vectors (one per head, 80 numbers each)'], ['\\sqrt{80}', 'scaling by the square root of the head size'], ['M', 'the mask; in full-attention blocks "same window" becomes "same slice"']],
+        example: p => String.raw`\text{full: }${fmt(p.gridH * p.gridW)}^2=${fmt((p.gridH * p.gridW) ** 2)}\quad\text{windowed: }\textstyle\sum_w n_w^2=${fmt(window.Engine ? window.Engine.vitCost(p).windowPairs : 0)}` },
+      { name: 'Block update (pre-norm residual)', tex: String.raw`z \leftarrow z+\operatorname{Attn}(\operatorname{RMSNorm}(z)),\qquad z\leftarrow z+W_3\big(\operatorname{SiLU}(W_1 z)\odot W_2 z\big)`,
+        where: [['z', 'a brick vector, 1,280 numbers'], ['W_1, W_2', '1,280 → 3,420 (gate and up)'], ['W_3', '3,420 → 1,280 (down)'], ['\\odot', 'element-wise product']],
+        example: () => String.raw`\text{per block: }19{,}702{,}200\text{ parameters}\times 32=630{,}470{,}400` }
+    ],
+    tags: ['FROM REPORT §2.1.1', 'FROM CONFIG', 'FROM CODE transformers 5.24.1 (cu_seqlens per slice)', 'COMPUTED'],
+    say: 'The vision encoder has thirty-two blocks. Most of them only let a brick look inside its own window of eight by eight bricks; four of them look across the whole slice. None of them ever looks at another time slice, so motion and identity across time are left to the language model.'
+  },
+  /* ---------------------------------------------------------------- 04 */
+  {
+    id: 'merger', num: '04', part: 'A', title: 'The merger: four bricks become one token',
+    take: 'Every 2×2 group of neighbouring bricks is concatenated (4 × 1,280 = 5,120) and pushed through a two-layer MLP into one 2,048-number token, the same width as a word.',
+    body: `
+<p>After the last vision block, each slice still has {{pSlice}} brick vectors. The language model would choke on that many, so the <b>merger</b> compresses 4 to 1. The patch order was arranged at the very start so that every 2×2 group of neighbours sits next to each other in memory; the merger just normalises each 1,280-number vector (RMSNorm), lays the four side by side into 5,120 numbers, and runs a two-layer MLP: 5,120 → 5,120 → GELU → 2,048.</p>
+<p>So one LLM token stands for a <b>28×28-pixel square, two frames deep</b>. In our clip that is a {{lH}}×{{lW}} grid per slice, {{tSlice}} tokens per slice, {{vtok}} video tokens in total. A 124-pixel-wide car covers roughly 5 by 2 of these squares, more when it straddles a border.</p>
+<p>The funnel on the left shows how much each stage keeps. Notice the last row: once a token enters the decoder, each of the 36 layers stores 512 numbers for it in the KV cache (2 heads × 128 for keys, the same for values), so the cache holds <b>18,432 numbers per token, 9× more than the 2,048 that went in</b>. The cache, not the input, is the expensive part.</p>`,
+    steps: [
+      ['Group', '2×2 neighbouring bricks are adjacent in memory (the processor ordered them that way). Tap a group.'],
+      ['Concatenate', 'RMSNorm each of the four 1,280-vectors, then lay them side by side: 5,120 numbers.'],
+      ['MLP', 'Linear 5,120 → 5,120, GELU, Linear 5,120 → 2,048.'],
+      ['Token grid', 'A {{lH}}×{{lW}} grid per slice: {{tSlice}} tokens, each covering 28×28 px × 2 frames.'],
+      ['Funnel', 'From {{raw}} raw numbers to {{vtok}} tokens, and what the cache then costs.']
+    ],
+    math: [
+      { name: 'Vision–language merger (2-layer MLP)', tex: String.raw`v = W_2\,\operatorname{GELU}\!\big(W_1\,[\hat z_1;\hat z_2;\hat z_3;\hat z_4]+b_1\big)+b_2,\qquad \hat z_i=\operatorname{RMSNorm}(z_i)`,
+        where: [['z_1..z_4', 'the four neighbouring brick vectors (1,280 each)'], ['[\\,;\\,]', 'concatenation into 5,120 numbers'], ['W_1', '5,120 × 5,120'], ['W_2', '2,048 × 5,120'], ['v', 'one LLM token, 2,048 numbers']],
+        example: p => String.raw`${fmt(p.patches)}\times1280\;\xrightarrow{\;\div 4\;}\;${fmt(p.videoTokens)}\times 2048` }
+    ],
+    tags: ['FROM REPORT §2.1', 'FROM CODE transformers 5.24.1 (PatchMerger)', 'COMPUTED'],
+    say: 'The merger takes every two-by-two group of neighbouring bricks, lays their four vectors side by side, and squeezes them through a small two-layer network into one token of 2,048 numbers, the same width as a word. One token now stands for a 28-pixel square, two frames deep.'
+  },
+  /* ---------------------------------------------------------------- 05 */
+  {
+    id: 'splice', num: '05', part: 'A', title: 'Joining video and text into one sequence',
+    take: 'The chat template has one <|video_pad|> placeholder. It is expanded into one placeholder per video token, and the decoder\'s input is built by overwriting those rows with the merger\'s vectors.',
+    body: `
+<p>The language model only ever sees one thing: a list of 2,048-number vectors, one per position. For text, the vector comes from the <b>embedding table</b>, a learned 151,936 × 2,048 matrix: token id 5,000 simply means "take row 5,000". This table is a weight: it never changes during inference.</p>
+<p>The chat template wraps the video in special tokens: <code>&lt;|vision_start|&gt;&lt;|video_pad|&gt;&lt;|vision_end|&gt;</code>. Before tokenising, the processor repeats <code>&lt;|video_pad|&gt;</code> once per video token, {{vtok}} times. Then the model looks up rows for every token (the video pads get a placeholder row too) and <b>scatters</b> the merger's vectors into exactly the positions marked as video. Text rows and video rows now sit in one {{seq}} × 2,048 matrix, and from here on the decoder treats them the same way.</p>
+<p>That is the key point for our purposes: inside the decoder, there is no "video module". A video token is just a position whose starting vector came from the merger instead of the table. Only its <b>position</b> (next chapter) is still special.</p>
+<p>The text token counts in this chapter (system prompt and question) are approximate, because the exact Qwen tokenizer isn't loaded on this page. Special tokens are always exactly one token each. The real-tensors notebook prints the exact counts.</p>`,
+    steps: [
+      ['Template', 'System prompt, user turn, one <|video_pad|> between <|vision_start|> and <|vision_end|>, question, assistant turn.'],
+      ['Expand', 'The single <|video_pad|> becomes {{vtok}} placeholders, one per video token.'],
+      ['Look up', 'Every token id picks its row of the 151,936 × 2,048 embedding table.'],
+      ['Scatter', 'Rows at video positions are overwritten with the merger\'s {{vtok}} vectors, in slice → row → column order.'],
+      ['One sequence', '{{seq}} vectors × 2,048: the decoder\'s input. Tap any token.']
+    ],
+    math: [
+      { name: 'Input embedding splice', tex: String.raw`h^{(0)}_i=\begin{cases}E[\,\mathrm{id}_i\,] & \text{text or special token}\\[2pt] v_{\,j(i)} & \text{video placeholder}\end{cases}\qquad h^{(0)}\in\mathbb{R}^{N\times 2048}`,
+        where: [['E', 'embedding table, 151,936 × 2,048 (a weight)'], ['\\mathrm{id}_i', 'token id at position i'], ['v_{j(i)}', 'the j-th merger output, j counting video positions in order'], ['N', 'sequence length']],
+        example: p => String.raw`N=${p.textBefore}+1+${fmt(p.videoTokens)}+1+${p.textAfter}=${fmt(p.seqLen)}\quad(\text{text counts }\approx)` }
+    ],
+    tags: ['FROM CODE transformers 5.24.1 (processor, masked scatter)', 'FROM CONFIG (special token ids)', 'ILLUSTRATIVE prompt; text counts approximate'],
+    say: 'The language model only sees a list of vectors. Text tokens look up their rows in the embedding table. The one video placeholder is expanded into one slot per video token, and those slots are overwritten with the merger\'s vectors. After that, the decoder treats video and text the same way; only their positions differ.'
+  },
+  /* ---------------------------------------------------------------- 06 */
+  {
+    id: 'mrope', num: '06', part: 'A', title: 'MRoPE: positions in time, height and width',
+    take: 'Every token gets three position numbers (t, h, w). Text has t = h = w. Video t counts half-seconds of real time, so the model can feel the pace of events.',
+    body: `
+<p>Attention by itself has no sense of order: it compares vectors, not places. Positions are injected with <b>RoPE</b> (rotary position embedding): each query and key vector of 128 numbers is treated as 64 little 2D dials, and dial j is turned by an angle proportional to the token's position. When a query and a key are compared, only the <i>difference</i> of their angles survives, so attention can tell "how far apart" without being told where it is.</p>
+<p><b>Three axes.</b> Qwen2.5-VL's MRoPE (multimodal RoPE) splits the 64 dials into three groups: dials 0–15 turn with time t, dials 16–39 with height h, dials 40–63 with width w. For text, all three positions are equal, so it is ordinary 1D RoPE. For a video token in slice k, row r, column c: h and w are the row and column in the merged grid (plus an offset), and t is set by <b>absolute time</b>.</p>
+<p><b>Absolute time.</b> t advances by <code>2 × seconds-per-slice</code> for each slice, so one position unit is half a second: at 2 fps a slice is 1 s and t steps by 2; at 1 fps it steps by 4; at 4 fps by 1. Here each slice is {{sps}} s, so t goes 0, …, {{tlast}} (plus the offset). Change the fps above: the t numbers stay locked to the seconds ruler. The report's point is that the <i>gaps</i> between t values carry the tempo.</p>
+<p><b>Position budget.</b> The video block uses positions only up to max(t, h, w), not one per token. In the official training code, the next text token starts at that max + 1: here position {{next}}, after {{vtok}} video tokens. <b>Version warning:</b> transformers 5.24.1 rewrote this and advances by max(h, w)/2 only, giving {{nextTf}}. For long videos the two disagree. Keep this in mind for your cache-eviction work, because every cached key already has its rotation baked in.</p>
+<p>Notice which dials time gets: dials 0–15 are the <b>fastest-spinning</b> ones. Qwen3-VL later called this split "imbalanced" and interleaved the axes (chapter 12).</p>`,
+    steps: [
+      ['Text', 'Text tokens: t = h = w = their index. Plain 1D RoPE.'],
+      ['Video axes', 'A video token in slice k, row r, column c gets (t_k, r, c) + offset.'],
+      ['Real time', 't = 2 × seconds: the gaps carry tempo. Try changing the fps.'],
+      ['Dials', '64 dials per head: 0–15 turn with t, 16–39 with h, 40–63 with w. Tap a token.'],
+      ['Budget', 'The next text position is max(t, h, w) + 1 = {{next}} (official code).']
+    ],
+    math: [
+      { name: 'RoPE rotation of one dial', tex: String.raw`\begin{gathered}\begin{pmatrix}q'_{j}\\ q'_{j+64}\end{pmatrix}=\begin{pmatrix}\cos p\theta_j & -\sin p\theta_j\\ \sin p\theta_j & \cos p\theta_j\end{pmatrix}\begin{pmatrix}q_{j}\\ q_{j+64}\end{pmatrix}\\[4pt] \theta_j=\big(10^{6}\big)^{-2j/128}\end{gathered}`,
+        where: [['j', 'dial index, 0…63 (dimension j is paired with j+64 in this implementation)'], ['p', 'the position on this dial\'s axis (t, h or w)'], ['\\theta_j', 'dial speed; 10^6 is rope_theta']],
+        example: () => String.raw`\theta_0=1,\quad \theta_{16}\approx ${(Math.pow(1e6, -32 / 128)).toFixed(3)},\quad \theta_{63}\approx ${Math.pow(1e6, -126 / 128).toExponential(1).replace('e', '\\times10^{') + '}'}` },
+      { name: 'Relative-position property', tex: String.raw`\big\langle R(m\theta)\,q,\;R(n\theta)\,k\big\rangle=\big\langle q,\;R\big((n-m)\theta\big)\,k\big\rangle`,
+        where: [['R(\\cdot)', 'rotation by an angle'], ['m, n', 'positions of query and key'], ['', 'so a score depends only on the offset n − m']],
+        example: () => String.raw`\text{offset }2\text{ on the t-axis}=1\text{ second apart}` },
+      { name: 'MRoPE position of a video token (absolute time)', tex: String.raw`(t,h,w)=\Big(\big\lfloor k\cdot \tfrac{2}{f_s}\cdot 2\big\rfloor,\;r,\;c\Big)+s_0`,
+        where: [['k', 'slice index'], ['f_s', 'actual sampling rate (2 frames per slice, so a slice lasts 2/f_s seconds)'], ['2', 'tokens_per_second in the config'], ['r, c', 'row and column in the merged grid'], ['s_0', 'start offset (position after <|vision_start|>)']],
+        example: p => String.raw`f_s=${p.sampleFps.toFixed(2)}\;\Rightarrow\;t\in\{${p.tPos.slice(0, 5).join(',')}${p.tPos.length > 5 ? ',\\dots,' + p.tPos[p.tPos.length - 1] : ''}\}+${p.start}` }
+    ],
+    tags: ['FROM REPORT §2.1.2–2.1.3', 'FROM CONFIG (mrope_section 16/24/24, tokens_per_second 2)', 'FROM CODE QwenLM rope2d.py; transformers 5.24.1', 'STANDARD (RoPE)'],
+    say: 'Every token gets three position numbers: time, height and width. Text has all three equal. For video, time counts half-seconds of real time, so the gaps carry the tempo. The positions are applied by rotating sixty-four little dials in each query and key, and the first sixteen, the fastest ones, belong to time.'
+  },
+  /* ---------------------------------------------------------------- 07 */
+  {
+    id: 'layer', num: '07', part: 'B', title: 'One decoder layer under a microscope',
+    take: 'Each layer reads the residual stream, lets every token pull information from earlier tokens (attention), processes each token on its own (MLP), and adds both results back.',
+    body: `
+<p>Think of each position's 2,048-number vector as a <b>shared whiteboard</b> (the residual stream). A layer never erases it: it reads a normalised copy, computes something, and <b>adds</b> its result on top. 36 layers, 36 rounds of additions.</p>
+<p><b>Attention</b> is the only place where tokens talk to each other. From the normalised vector, three projections are made: a <b>query</b> (16 heads × 128 numbers: "what am I looking for?"), a <b>key</b> and a <b>value</b> (only 2 heads × 128 each: "what do I contain?" and "what do I hand over?"). Query and key are rotated by MRoPE. Each head scores its query against the keys of all <i>earlier</i> positions (a causal mask hides the future), softmaxes the scores into weights, and takes the weighted sum of values. The 16 head outputs are concatenated and projected back to 2,048 by the output matrix.</p>
+<p><b>Grouped-query attention (GQA).</b> 16 query heads share 2 key/value heads: heads 0–7 read KV head 0, heads 8–15 read KV head 1. This is why the KV cache is small: 2 × 128 numbers per token per layer for keys, not 16 × 128. Attention costs about {{attnP}} parameters per layer.</p>
+<p><b>The MLP</b> then works on each position separately: a SwiGLU network 2,048 → 11,008 → 2,048, about {{mlpP}} parameters per layer, almost 7× the attention. A common reading (STANDARD, from interpretability work on language models) is that attention moves information between positions and the MLP stores and applies knowledge at each position.</p>`,
+    steps: [
+      ['Read', 'RMSNorm makes a rescaled copy of each token\'s 2,048-vector.'],
+      ['Project', 'Q: 2,048 → 16×128. K, V: 2,048 → 2×128 each (with bias).'],
+      ['Rotate', 'MRoPE turns the dials of Q and K by each token\'s (t, h, w).'],
+      ['Score', 'Each head: q·k / √128 against every earlier key; future keys masked.'],
+      ['Mix', 'Softmax → weights → weighted sum of values; concatenate 16 heads → o_proj.'],
+      ['Write', 'Add the attention result to the residual stream.'],
+      ['MLP', 'RMSNorm → SwiGLU 2,048 → 11,008 → 2,048 → add.']
+    ],
+    math: [
+      { name: 'RMSNorm', tex: String.raw`\operatorname{RMSNorm}(x)=\frac{x}{\sqrt{\tfrac{1}{d}\sum_{i=1}^{d}x_i^2+\epsilon}}\odot g`,
+        where: [['x', 'one token\'s vector, d = 2,048'], ['\\epsilon', '10^{-6}'], ['g', 'learned per-dimension gain']], example: () => String.raw`d=2048,\;\epsilon=10^{-6}` },
+      { name: 'Causal grouped-query attention (head h)', tex: String.raw`o^{h}_i=\sum_{j\le i}\operatorname{softmax}_j\!\Big(\frac{q^{h\top}_i\,k^{g(h)}_j}{\sqrt{128}}\Big)\,v^{g(h)}_j,\qquad g(h)=\big\lfloor h/8\big\rfloor`,
+        where: [['q_i^h', 'query of token i, head h (after MRoPE)'], ['k_j^{g}, v_j^{g}', 'key and value of token j in KV group g (2 groups)'], ['j\\le i', 'causal: only earlier tokens and itself']],
+        example: () => String.raw`16\text{ query heads}\;\to\;2\text{ KV heads}:\;8\text{ queries share each key/value}` },
+      { name: 'SwiGLU MLP', tex: String.raw`\operatorname{MLP}(x)=W_d\big(\operatorname{SiLU}(W_g x)\odot W_u x\big),\qquad \operatorname{SiLU}(a)=a\,\sigma(a)`,
+        where: [['W_g, W_u', '2,048 → 11,008 (gate, up)'], ['W_d', '11,008 → 2,048 (down)'], ['\\odot', 'element-wise product']],
+        example: () => String.raw`3\times2048\times11008=67{,}633{,}152\text{ parameters}` },
+      { name: 'Residual stream update (pre-norm)', tex: String.raw`h'=h+\operatorname{Attn}(\operatorname{RMSNorm}(h)),\qquad h^{\text{out}}=h'+\operatorname{MLP}(\operatorname{RMSNorm}(h'))`,
+        where: [['h', 'the residual stream at this layer']], example: () => String.raw`77{,}076{,}992\text{ parameters per layer}\times 36` }
+    ],
+    tags: ['FROM CONFIG', 'FROM CODE transformers 5.24.1 (Qwen2_5_VLDecoderLayer)', 'COMPUTED', 'STANDARD'],
+    say: 'Each decoder layer reads the residual stream, lets every token pull information from earlier tokens through attention, processes each token on its own with the MLP, and adds both results back. Sixteen query heads share only two key-value heads, and that is why the cache stays small.'
+  },
+  /* ---------------------------------------------------------------- 08 */
+  {
+    id: 'stack', num: '08', part: 'B', title: 'The stack: 36 rounds of read, think, add',
+    take: 'Depth is where meaning builds up. Information moves sideways only through attention, and upward only through the residual stream.',
+    body: `
+<p>Stack 36 of those layers and you have the decoder: about 3.09 billion parameters, 311 million of them in the shared embedding table. The picture to hold in your head is a grid: <b>positions run left to right, layers run bottom to top</b>. Each cell is one token's 2,048-vector at one depth.</p>
+<p>Information can move in exactly two directions. <b>Up</b>: from layer ℓ to ℓ+1 in the same column, through the residual stream. <b>Sideways</b>: from an earlier column to a later one, only through attention, by a later token's query matching an earlier token's key. Nothing moves backwards in time.</p>
+<p>What lives at which depth? For Qwen2.5-VL itself this page has no measurements, so treat these as hypotheses (NOT FIXED YET): studies of LLaVA-style models report that object information in visual tokens is most decodable in middle layers, and that late layers mostly shape the next-token choice. The <b>logit lens</b> is the classic way to peek: take a middle layer's vector, apply the final norm and the output head early, and see which token it would already predict. The real-tensors page runs exactly this on your clip.</p>`,
+    steps: [
+      ['Grid', 'Columns = positions, rows = 36 layers. Each cell is one 2,048-vector.'],
+      ['Up', 'The residual stream carries each column upward, layer by layer.'],
+      ['Sideways', 'Attention is the only sideways path: later columns read earlier ones.'],
+      ['Depth', 'Pick a layer: a hypothesis of what tends to live there (not measured here).'],
+      ['Lens', 'Logit lens: decode a middle layer early to see the forming answer.']
+    ],
+    math: [
+      { name: 'Layer stack', tex: String.raw`h^{(\ell)}=h^{(\ell-1)}+a^{(\ell)}\big(h^{(\ell-1)}\big)+m^{(\ell)}\big(h^{(\ell-1)}+a^{(\ell)}\big),\qquad \ell=1,\dots,36`,
+        where: [['a^{(\\ell)}', 'attention sublayer (reads earlier positions)'], ['m^{(\\ell)}', 'MLP sublayer (this position only)']], example: () => String.raw`h^{(36)}=h^{(0)}+\textstyle\sum_{\ell=1}^{36}\big(a^{(\ell)}+m^{(\ell)}\big)` },
+      { name: 'Logit lens', tex: String.raw`\operatorname{logits}^{(\ell)}=E\;\operatorname{RMSNorm}_{\text{final}}\big(h^{(\ell)}\big)\in\mathbb{R}^{151936}`,
+        where: [['E', 'the (tied) embedding table used as output head'], ['h^{(\\ell)}', 'residual stream after layer ℓ']], example: () => String.raw`\ell=18:\;\text{top token}\approx?\;\text{(measured in the real-tensors page)}` }
+    ],
+    tags: ['FROM CONFIG', 'COMPUTED', 'STANDARD (logit lens)', 'NOT FIXED YET (depth roles for Qwen2.5-VL)'],
+    say: 'Stack thirty-six layers and picture a grid: positions run left to right, layers bottom to top. Information moves up through the residual stream and sideways only through attention, from earlier positions to later ones.'
+  },
+  /* ---------------------------------------------------------------- 09 */
+  {
+    id: 'kv', num: '09', part: 'C', title: 'The KV cache: everything the future can see of the past',
+    take: 'A later token can only touch an earlier one by comparing its query with the earlier key and reading the earlier value. So keys and values, per layer, are the model\'s entire memory of the past.',
+    body: `
+<p>Look again at the layer: the only place a token reads another token is attention, and from the earlier token it uses exactly two things: its <b>key</b> (to be found) and its <b>value</b> (what it hands over). Not its query, not its MLP output, not its residual vector. So if you keep every earlier token's keys and values at every layer, you never need to recompute the past. That store is the <b>KV cache</b>.</p>
+<p><b>Prefill.</b> The whole prompt ({{seq}} tokens, mostly video) goes through all 36 layers at once, and each layer writes its keys and values for every position. <b>Decode.</b> Then the model generates one token at a time: the new token runs through the 36 layers alone, appends one column of K and V to every layer, and reads all the columns before it. Each new token costs one more column; each step reads the whole cache.</p>
+<p><b>How big?</b> Per token: 36 layers × (K + V) × 2 heads × 128 numbers × 2 bytes = <b>36,864 bytes (36 KiB)</b>. For your clip: {{seq}} tokens → <b>{{kv}}</b>, next to {{weights}} of weights. Drag the duration: every second of video at these settings adds {{perSec}} of cache.</p>
+<p><b>What makes it different from everything else.</b> Weights (including the embedding table) are fixed and shared by all inputs. Hidden states (the residual stream) exist for one layer's computation and are then thrown away. The KV cache is <i>per sequence</i>, <i>per layer</i> and <i>kept</i>. Keys are stored <b>after</b> the MRoPE rotation, so each cached key carries its position with it. That is why simply deleting old video tokens from the middle of the cache is not free: the remaining keys keep their old positions.</p>
+<p>One more detail that matters for your memory idea: a cached key or value is not the token's full 2,048-number state. It is a 256-number projection of it, per layer. Whatever is not in those projections is gone for good once the token's hidden states are discarded.</p>`,
+    steps: [
+      ['Why K and V', 'Later tokens use only an earlier token\'s key and value, at every layer.'],
+      ['Prefill', 'All {{seq}} prompt tokens write K and V into all 36 layers at once.'],
+      ['Decode', 'Each new token appends one column to every layer and reads all earlier columns.'],
+      ['Size', '36,864 bytes per token → {{kv}} for this prompt.'],
+      ['Not kept', 'Queries, MLP outputs, residual vectors and all vision-encoder activations are discarded.']
+    ],
+    math: [
+      { name: 'KV cache size', tex: String.raw`M_{KV}=2\cdot L\cdot n_{kv}\cdot d_h\cdot b\cdot N`,
+        where: [['2', 'keys and values'], ['L', 'decoder layers (36)'], ['n_{kv}', 'KV heads (2)'], ['d_h', 'head size (128)'], ['b', 'bytes per number (2 in bf16)'], ['N', 'tokens in the cache']],
+        example: p => String.raw`2\cdot36\cdot2\cdot128\cdot2\cdot${fmt(p.seqLen)}=${fmt(p.kvBytes)}\text{ B}\approx${(p.kvBytes / 2 ** 20).toFixed(1)}\text{ MiB}` },
+      { name: 'Decode-step attention over the cache', tex: String.raw`o_t=\sum_{s\le t}\alpha_{ts}\,v_s,\qquad \alpha_{ts}=\frac{\exp\!\big(q_t^{\top}k_s/\sqrt{d_h}\big)}{\sum_{s'\le t}\exp\!\big(q_t^{\top}k_{s'}/\sqrt{d_h}\big)}`,
+        where: [['q_t', 'the new token\'s query (computed now, never stored)'], ['k_s, v_s', 'cached key and value of position s'], ['\\alpha_{ts}', 'attention weight']], example: p => String.raw`\text{each decode step reads }${fmt(p.seqLen)}\text{ keys per head per layer}` }
+    ],
+    tags: ['FROM CONFIG', 'FROM CODE transformers 5.24.1 (cache.update after RoPE)', 'COMPUTED', 'STANDARD'],
+    say: 'A later token can only reach an earlier one by comparing its query with the earlier key and reading the earlier value. So the keys and values of every layer are the model\'s whole memory of the past. Here that is thirty-six kilobytes per token, with positions already baked into the keys.'
+  },
+  /* ---------------------------------------------------------------- 10 */
+  {
+    id: 'output', num: '10', part: 'D', title: 'From the last vector to a word',
+    take: 'The last position\'s vector is compared with every row of the embedding table (the same table used at the input). The best-scoring token is written, appended, and becomes the next input.',
+    body: `
+<p>After layer 36, only the <b>last position</b> matters for the next token. Its vector is normalised one last time and multiplied by the embedding table (3B ties input and output: the same 151,936 × 2,048 matrix is used both ways). That gives 151,936 scores, the <b>logits</b>: one per token in the vocabulary. Softmax turns them into probabilities, and the decoder picks one (greedy picks the top; sampling draws at random).</p>
+<p>The picked token is appended to the sequence, runs through the 36 layers as a single new position, adds its column to the KV cache, and the loop repeats until <code>&lt;|im_end|&gt;</code>. Every output token is one full pass of the decoder.</p>
+<p><b>Boxes are text.</b> Qwen2.5-VL writes boxes as JSON with <b>absolute pixel coordinates of the resized frame</b> (the report: it "directly uses the actual dimensions" of the input), for example <code>{"bbox_2d": [x1, y1, x2, y2], "label": "red car"}</code>. The Qwen tokenizer splits numbers into single digits, so a box of four 3-digit numbers is about 12 digit tokens plus punctuation: around 30 decode steps for one box. To draw the box on your original {{W}}×{{H}} frame, rescale by {{W}}/{{rw}} and {{H}}/{{rh}}.</p>`,
+    steps: [
+      ['Last vector', 'Only the final position\'s 2,048-vector after layer 36 is used.'],
+      ['Read out', 'Final RMSNorm, then compare with all 151,936 rows of the (tied) table.'],
+      ['Pick', 'Softmax over logits; greedy or sampled choice.'],
+      ['Loop', 'Append the token, run it through 36 layers, add one KV column, repeat.'],
+      ['Digits', 'A box is written digit by digit, in resized-frame pixels.']
+    ],
+    math: [
+      { name: 'Tied output head', tex: String.raw`z=E\,\operatorname{RMSNorm}\big(h^{(36)}_{N}\big)\in\mathbb{R}^{151936}`,
+        where: [['E', 'the embedding table (151,936 × 2,048), shared with the input'], ['h^{(36)}_N', 'last position after the last layer']], example: () => String.raw`2048\times151936=311{,}164{,}928\text{ shared parameters}` },
+      { name: 'Softmax with temperature', tex: String.raw`p_i=\frac{e^{z_i/\tau}}{\sum_{j}e^{z_j/\tau}}`,
+        where: [['z_i', 'logit of token i'], ['\\tau', 'temperature (τ → 0 is greedy)']], example: () => String.raw`z=(4.1,\,3.2,\,1.0)\;\Rightarrow\;p\approx(0.69,\,0.28,\,0.03)\quad\text{(illustrative)}` },
+      { name: 'Back to original pixels', tex: String.raw`x_{\text{orig}}=x\cdot\frac{W}{\hat W},\qquad y_{\text{orig}}=y\cdot\frac{H}{\hat H}`,
+        where: [['x, y', 'coordinates the model wrote (resized frame)'], ['W, H', 'original size'], ['\\hat W, \\hat H', 'resized size']],
+        example: p => String.raw`\frac{${p.width}}{${p.rw}}=${(p.width / p.rw).toFixed(4)},\quad \frac{${p.height}}{${p.rh}}=${(p.height / p.rh).toFixed(4)}` }
+    ],
+    tags: ['FROM REPORT §2.1.2 (absolute coordinates)', 'FROM CONFIG (tie_word_embeddings)', 'STANDARD (digit tokens in Qwen tokenizer)', 'ILLUSTRATIVE logits'],
+    say: 'After the last layer, the final position\'s vector is compared with every row of the same embedding table used at the input. The best token is written, appended, run through all thirty-six layers again, and added to the cache. Boxes are just text: absolute pixel numbers of the resized frame, one digit per token.'
+  },
+  /* ---------------------------------------------------------------- 11 */
+  {
+    id: 'tasks', num: '11', part: 'D', title: 'Four tasks, traced end to end',
+    take: 'Same machine, different read-outs: a caption reads everything, a box leans on h and w, a "when" leans on t, and tracking must link the same object across slices that the vision encoder never connected.',
+    body: `
+<p>Pick a task above. For each one, the figure shows the prompt, a plausible answer, and where the answer has to get its evidence (the heat on the slices). <b>The answers and heat maps are illustrative</b>: they show the mechanism, not measured attention. The real-tensors page measures it on your own clip.</p>
+<p><b>Caption.</b> Every answer token can attend to all {{vtok}} video tokens; no single position is special. <b>Box.</b> The answer is digits in resized-frame pixels, so the tokens covering the car, and their h and w positions, are what the digits must read. <b>When.</b> "When does the red car stop?" can only be answered in seconds because t positions are tied to real time; the model reads the gaps between t values. <b>Track.</b> This is your task. The Qwen2.5-VL report does not list multi-object tracking among its trained tasks; STORM-style fine-tuning teaches the format.</p>
+<p>Tracking is the hard one, mechanically. The vision encoder processed each slice alone, so nothing on the vision side says that the red car in slice 2 is the red car in slice 7. The decoder has two ways to connect them: attention from later video tokens to earlier ones (similar keys across slices), and the <b>text it has already written</b>: "ID 1" and its box for earlier frames are tokens in the cache too. Which of these actually carries identity is exactly the open question of chapter 13.</p>`,
+    steps: [
+      ['Caption', 'Answer tokens read broadly across all slices.'],
+      ['Box', 'Digits must read the car\'s tokens and their h, w positions.'],
+      ['When', 'Seconds come from the gaps between t positions.'],
+      ['Track', 'Identity must be linked across slices inside the decoder.']
+    ],
+    math: [
+      { name: 'From a temporal position back to seconds', tex: String.raw`\text{seconds}=\frac{t-s_0}{2}`,
+        where: [['t', 'temporal MRoPE position of a video token'], ['s_0', 'the video block\'s start offset'], ['2', 'tokens_per_second']],
+        example: p => String.raw`t=s_0+${p.tPos[Math.min(3, p.tPos.length - 1)]}\;\Rightarrow\;${(p.tPos[Math.min(3, p.tPos.length - 1)] / 2).toFixed(1)}\text{ s}` }
+    ],
+    tags: ['FROM REPORT §2.1.2, §2.2.1 (grounding formats)', 'ILLUSTRATIVE answers and attention', 'NOT FIXED YET (how identity is carried)'],
+    say: 'The same machine serves four tasks. A caption reads everything, a box leans on height and width positions, a when-question leans on time positions, and tracking has to link the same object across slices that the vision encoder never connected.'
+  },
+  /* ---------------------------------------------------------------- 12 */
+  {
+    id: 'qwen3', num: '12', part: 'E', title: 'What changes in Qwen3-VL-4B, your FYP model',
+    take: 'Bigger 16 px patches, a SigLIP2 encoder, DeepStack injections into the first three layers, interleaved MRoPE, text timestamps instead of time-locked positions, and 4× more cache per token.',
+    body: `
+<p>Same three-part plan (encoder, merger, decoder), five real changes:</p>
+<p><b>1. Bigger patches.</b> Qwen3-VL uses 16×16-pixel patches, so one token covers <b>32×32 px</b> × 2 frames. The encoder is SigLIP2-Large (about 300M parameters for the 2B and 4B models): 24 layers, width 1,024.</p>
+<p><b>2. DeepStack.</b> Features from vision layers 5, 11 and 17 go through their own mergers and are <b>added</b> to the video positions of the decoder's hidden states after layers 0, 1 and 2. No extra tokens, more visual detail early.</p>
+<p><b>3. Interleaved MRoPE.</b> Instead of dials 0–15 for time, the three axes take turns: dial 0 → t, 1 → h, 2 → w, 3 → t, and so on (the last four dials go to t), so each axis gets fast and slow dials: 24 t, 20 h, 20 w. The report says the chunked layout had an "imbalanced frequency spectrum".</p>
+<p><b>4. Text timestamps.</b> Time is no longer in the positions. Each slice is preceded by a text timestamp such as <code>&lt;3.0 seconds&gt;</code> and its own vision_start/end. Each slice is then positioned like a separate image: t is constant inside a slice, and slices are ordered only by where they sit in the sequence. The report: time-locked positions became "excessively large and sparse" for long videos.</p>
+<p><b>5. Bigger cache.</b> 36 layers, 32 query heads but <b>8</b> KV heads (2.5-VL has 2): 147,456 bytes = <b>144 KiB per token</b>, 4× more. The table compares your current clip under both models.</p>`,
+    steps: [
+      ['Patches', '16 px patches → 32×32 px tokens; SigLIP2-Large encoder.'],
+      ['DeepStack', 'Vision layers 5, 11, 17 → separate mergers → added after decoder layers 0, 1, 2.'],
+      ['Interleaved', 'Axes take turns across the 64 dials instead of three blocks.'],
+      ['Timestamps', '"<3.0 seconds>" text before each slice replaces time-locked positions.'],
+      ['Cache', '8 KV heads: 144 KiB per token, 4× Qwen2.5-VL-3B.']
+    ],
+    math: [
+      { name: 'Interleaved MRoPE axis of dial j', tex: String.raw`\operatorname{axis}(j)=\begin{cases}h & j\bmod 3=1,\;j<60\\ w & j\bmod 3=2,\;j<60\\ t & \text{otherwise}\end{cases}`,
+        where: [['j', 'dial index 0…63'], ['60', '3 × 20 (h and w each get 20 dials)']], example: () => String.raw`t:\,24\quad h:\,20\quad w:\,20` },
+      { name: 'KV cache per token, both models', tex: String.raw`\frac{2\cdot36\cdot8\cdot128\cdot2}{2\cdot36\cdot2\cdot128\cdot2}=\frac{147{,}456}{36{,}864}=4`,
+        where: [['8 vs 2', 'KV heads in Qwen3-VL-4B vs Qwen2.5-VL-3B']], example: p => String.raw`\text{your clip: }${(p.kvBytes / 2 ** 20).toFixed(1)}\text{ MiB (2.5-VL-3B)}` }
+    ],
+    tags: ['FROM REPORT arXiv 2511.21631 §2–2.3', 'FROM CONFIG Qwen3-VL-4B', 'FROM CODE transformers 5.24.1 (qwen3_vl)', 'COMPUTED; timestamp token counts ≈'],
+    say: 'Qwen3-VL keeps the same plan with five changes: sixteen-pixel patches, DeepStack injections into the first three decoder layers, interleaved position dials, text timestamps before each slice, and eight key-value heads, which makes the cache four times bigger per token.'
+  },
+  /* ---------------------------------------------------------------- 13 */
+  {
+    id: 'identity', num: '13', part: 'E', title: 'Where could "track 1" physically live?',
+    take: 'There is no identity slot in the architecture. If identity exists, it has to be spread over cached keys and values, written ID tokens, and the attention links between them. That is your research question.',
+    body: `
+<p>Now we can say precisely what "the identity of a tracklet" could mean inside this model. Nothing in the architecture is an object slot: there are only positions, layers and vectors. So identity, if it exists, must be <b>a pattern</b> in one or more of these places:</p>
+<p><b>A. The car's own tokens.</b> In each slice the red car covers a handful of video tokens. At every layer, their keys and values are in the cache. Their mid-layer vectors may encode "red, car-shaped, here".</p>
+<p><b>B. The written identity.</b> Once the model writes <code>ID 1 [x1,y1,x2,y2]</code>, those text tokens have keys and values too. Later frames can find "ID 1" by attention, which acts like a written, explicit memory.</p>
+<p><b>C. The links.</b> Identity across time can only be built by attention from later positions to earlier ones (chapter 8). The pattern "ID 1 in slice 7 attends to the car tokens in slice 2" would be identity made visible.</p>
+<p><b>D. A direction.</b> Interpretability work finds linear "binding" directions in language models. Whether an ID is a direction in Qwen's mid-layer space is testable with a linear probe.</p>
+<p>All four are <b>NOT FIXED YET</b>: they are hypotheses to test, not facts. The real-tensors notebook already records (A) and (C): per-layer attention from each generated token to every video slice. This is the bridge to the literature phase.</p>`,
+    steps: [
+      ['A · Tokens', 'The car covers a few tokens per slice; their K/V sit in every layer\'s cache.'],
+      ['B · Written', '"ID 1" and its box are tokens too, cached and attendable.'],
+      ['C · Links', 'Cross-slice attention is the only way to connect slices.'],
+      ['D · Direction', 'Maybe identity is a linear direction in middle layers: probe it.']
+    ],
+    math: [
+      { name: 'Linear identity probe (an experiment, not a fact)', tex: String.raw`\hat y_i=\operatorname{softmax}\!\big(W\,h^{(\ell)}_i+b\big),\qquad y_i\in\{1,\dots,K\}`,
+        where: [['h_i^{(\\ell)}', 'vector of a token covering an object, at layer ℓ'], ['y_i', 'the object\'s ground-truth track id'], ['W, b', 'a small trained linear map']], example: () => String.raw`\text{probe accuracy vs. }\ell\text{ would show where identity is most linear}` },
+      { name: 'Cross-slice attention mass (what the notebook measures)', tex: String.raw`A^{(\ell)}_{s}=\frac{1}{H}\sum_{h=1}^{H}\sum_{j\in\text{slice }s}\alpha^{(\ell,h)}_{t j}`,
+        where: [['t', 'a generated token, e.g. the "1" of "ID 1"'], ['\\alpha^{(\\ell,h)}_{tj}', 'its attention weight on position j at layer ℓ, head h'], ['H', '16 heads']], example: () => String.raw`\text{a peak on the car's tokens in old slices = identity read from the past}` }
+    ],
+    tags: ['NOT FIXED YET', 'STANDARD (attention, probes)', 'ILLUSTRATIVE scene'],
+    say: 'There is no identity slot in this architecture. If identity exists, it is a pattern spread over the cached keys and values of the object\'s tokens, the written ID tokens, and the attention links between them. Finding out which is the research question.'
+  }
+  ];
+
+  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+  root.LAB = { PARTS, MODS };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+;
+/* figures.js */
+/* Figures: one renderer per chapter. Each gets (el, ctx) and redraws from the live plan.
+   ctx = { plan, plan3, st, step, sel, W, V, E, S }.  Values shown are from the engine (real arithmetic)
+   unless a figure says ILLUSTRATIVE. */
+(function (root) {
+  'use strict';
+  const FIG = {};
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const svgOpen = (w, h, label, cls) => `<svg class="${cls || 'fg'}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}" style="max-width:100%;height:auto">` +
+    `<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="currentColor" stroke-width="1.6"/></marker></defs>`;
+  const box = (x, y, w, h, cls, rx) => `<rect class="${cls || 'n'}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx == null ? 6 : rx}"/>`;
+  const txt = (x, y, s, cls, anchor) => `<text class="${cls || 'lb'}" x="${x}" y="${y}" text-anchor="${anchor || 'middle'}">${esc(s)}</text>`;
+  const arrow = (x1, y1, x2, y2, cls) => `<line class="${cls || 'ar'}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#ah)"/>`;
+  const on = (cond) => cond ? ' on' : '';
+
+  /* draw a scene frame for slice k into a canvas element, sized to its CSS box */
+  function paintFrame(cv, plan, tSec, overlayFn) {
+    const S = root.Scene;
+    const dpr = Math.min(2, root.devicePixelRatio || 1);
+    const cw = cv.clientWidth || 320, ch = Math.round(cw * plan.rh / plan.rw);
+    cv.style.height = ch + 'px';
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+    const g = cv.getContext('2d');
+    const src = S.canvasAt(plan.rw, plan.rh, tSec);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(src, 0, 0, cv.width, cv.height);
+    if (overlayFn) { g.save(); g.scale(cv.width / plan.rw, cv.height / plan.rh); overlayFn(g, cv.width / plan.rw); g.restore(); }
+  }
+  const sliceTime = (plan, k) => plan.frameIdx[2 * k] / plan.srcFps;
+
+  function gridLines(g, plan, step, color, lw, scale) {
+    g.strokeStyle = color; g.lineWidth = lw / scale;
+    g.beginPath();
+    for (let x = step; x < plan.rw; x += step) { g.moveTo(x, 0); g.lineTo(x, plan.rh); }
+    for (let y = step; y < plan.rh; y += step) { g.moveTo(0, y); g.lineTo(plan.rw, y); }
+    g.stroke();
+  }
+  /* resolve a CSS colour variable to rgb() (canvas cannot parse light-dark()) */
+  function css(name) {
+    let probe = document.getElementById('__cprobe');
+    if (!probe) { probe = document.createElement('span'); probe.id = '__cprobe'; probe.style.display = 'none'; document.body.appendChild(probe); }
+    probe.style.color = `var(${name})`;
+    return getComputedStyle(probe).color || '#2456E0';
+  }
+
+  /* ============================================================ 01 map */
+  FIG.map = {
+    render(el, c) {
+      const p = c.plan, V = c.V;
+      const st = [
+        ['patches', 'Video file', `${V.W}×${V.H} · ${V.srcFps} fps · ${V.dur} s`, `${V.total} frames × ${V.H}×${V.W}×3`],
+        ['patches', 'Frame sampler', `keeps ${V.n} frames · ${V.sfps} fps · resize`, `${V.n} frames × ${V.rh}×${V.rw}×3`],
+        ['patches', 'Patch cutter', '2 frames × 14×14 px per brick', `${V.patches} bricks × 1,176 numbers`],
+        ['vit', 'Vision encoder ×32', 'window attention + 4 full blocks', `${V.patches} vectors × 1,280`],
+        ['merger', 'Merger 2×2 → 1', 'MLP 5,120 → 2,048', `${V.vtok} video tokens × 2,048`],
+        ['splice', 'Splice with text', 'chat template + (t, h, w) positions', `${V.seq} vectors × 2,048`],
+        ['layer', 'Decoder ×36', 'attention + MLP per layer', 'last vector × 2,048'],
+        ['output', 'Output head', 'scores 151,936 tokens', 'one token → appended → loop']
+      ];
+      let h = '<ol class="route">';
+      st.forEach((s, i) => {
+        h += `<li class="st${on(c.step === i)}" data-go="${s[0]}" tabindex="0"><span class="sn">${i + 1}</span><span class="sx"><b>${esc(s[1])}</b><span>${esc(s[2])}</span></span></li>`;
+        if (i === 6) h += `<li class="kvside${on(c.step === 6)}" data-go="kv"><b>KV cache</b><span>36 layers × K,V × ${esc(V.seq)} tokens × 2 heads × 128 = <b>${esc(V.kv)}</b></span></li>`;
+        h += `<li class="ed${on(c.step === i)}"><span>${esc(s[3])}</span></li>`;
+      });
+      h += '</ol>';
+      el.innerHTML = h;
+    },
+    click(t, c) { const li = t.closest('[data-go]'); if (li) { c.go(li.dataset.go); } return false; }
+  };
+
+  /* ============================================================ 02 patches */
+  FIG.patches = {
+    render(el, c) {
+      const p = c.plan, s = c.sel, W = Math.min(c.W, 720);
+      s.k = clamp(s.k == null ? Math.min(2, p.gridT - 1) : s.k, 0, p.gridT - 1);
+      if (s.pr == null) { const car = root.Scene.OBJECTS[0]; const b = root.Scene.boxAt(car, sliceTime(p, s.k)); s.pr = Math.floor((b[1] + 18) * p.rh / 360 / 14); s.pc = Math.floor((b[0] + 50) * p.rw / 640 / 14); }
+      s.pr = clamp(s.pr, 0, p.gridH - 1); s.pc = clamp(s.pc, 0, p.gridW - 1);
+      // timeline
+      const th = 96, x0 = 14, x1 = W - 14, dur = p.totalFrames / p.srcFps;
+      const X = sec => x0 + (x1 - x0) * sec / dur;
+      let t = svgOpen(W, th, 'Timeline: source frames, sampled frames and pairs');
+      t += `<line class="ax" x1="${x0}" y1="30" x2="${x1}" y2="30"/>`;
+      const dense = p.totalFrames > (x1 - x0) / 2;
+      if (dense) t += `<rect class="srcband" x="${x0}" y="22" width="${x1 - x0}" height="8"/>`;
+      else for (let i = 0; i < p.totalFrames; i++) t += `<line class="srcf" x1="${X(i / p.srcFps)}" y1="22" x2="${X(i / p.srcFps)}" y2="30"/>`;
+      t += txt(x0, 14, `${fmt(p.totalFrames)} source frames`, 'sm', 'start');
+      t += txt(x1, 14, `${dur.toFixed(1)} s`, 'sm', 'end');
+      if (c.step >= 0) p.frameIdx.forEach(fi => { t += `<line class="samp" x1="${X(fi / p.srcFps)}" y1="30" x2="${X(fi / p.srcFps)}" y2="46"/>`; });
+      if (c.step >= 1) {
+        for (let k = 0; k < p.gridT; k++) {
+          const a = X(p.frameIdx[2 * k] / p.srcFps), b = X(p.frameIdx[2 * k + 1] / p.srcFps), sel = k === s.k;
+          t += `<path class="br${sel ? ' on' : ''}" d="M${a} 52 V58 H${Math.max(b, a + 2)} V52" data-k="${k}"/>`;
+          t += `<rect class="hit" x="${a - 3}" y="44" width="${Math.max(b - a, 2) + 6}" height="30" data-k="${k}"/>`;
+          if (p.gridT <= 24 || sel) t += `<text class="sm${sel ? ' acc' : ''}" x="${(a + b) / 2}" y="72" text-anchor="middle" data-k="${k}">${k}</text>`;
+        }
+        t += txt(x0, 90, `${p.nframes} sampled frames → ${p.gridT} slices of ${p.secondPerGrid.toFixed(2)} s (tap a slice)`, 'sm', 'start');
+      }
+      t += '</svg>';
+      // frame + brick
+      const ps = (p.gridH * p.gridW);
+      let f = `<div class="frame"><canvas class="cv"></canvas><span class="dim">${c.step >= 2 ? `${p.rw}×${p.rh} (was ${p.width}×${p.height})` : `slice ${s.k} · ${sliceTime(p, s.k).toFixed(2)} s`}</span></div>`;
+      let b = '';
+      if (c.step >= 3) {
+        b = `<div class="brick"><div class="crops"><canvas class="crop" data-f="0"></canvas><canvas class="crop" data-f="1"></canvas></div>
+        <div class="bflow"><span>brick (${s.pr}, ${s.pc}) of ${fmt(ps)}: 2 frames × 14×14 px × 3 colours</span>
+        <span class="arrowtxt">unroll → <b>1,176</b> numbers</span>
+        <span class="arrowtxt${on(c.step >= 4)}">× W<sub>pe</sub> (1,280 × 1,176) → <b>1,280</b> numbers</span>
+        <span class="vecbar"><i style="width:${c.step >= 4 ? 100 : 92}%"></i></span></div></div>`;
+      }
+      el.innerHTML = t + f + b;
+      const cv = el.querySelector('.cv');
+      const acc = css('--acc');
+      paintFrame(cv, p, sliceTime(p, s.k), (g, sc) => {
+        if (c.step >= 3) {
+          gridLines(g, p, 14, 'rgba(255,255,255,0.55)', 0.6, sc);
+          g.strokeStyle = acc; g.lineWidth = 2.5 / sc; g.strokeRect(s.pc * 14, s.pr * 14, 14, 14);
+        } else if (c.step === 2) {
+          gridLines(g, p, 28, 'rgba(255,255,255,0.35)', 0.6, sc);
+        }
+      });
+      if (c.step >= 3) {
+        el.querySelectorAll('.crop').forEach(cc => {
+          const fi = p.frameIdx[2 * s.k + (+cc.dataset.f)];
+          const src = root.Scene.canvasAt(p.rw, p.rh, fi / p.srcFps);
+          cc.width = 14; cc.height = 14;
+          const g = cc.getContext('2d'); g.imageSmoothingEnabled = false;
+          g.drawImage(src, s.pc * 14, s.pr * 14, 14, 14, 0, 0, 14, 14);
+        });
+      }
+    },
+    click(t, c) {
+      if (t.dataset.k != null) { c.sel.k = +t.dataset.k; return true; }
+      if (t.classList.contains('cv') && c.step >= 3) {
+        const r = t.getBoundingClientRect(), p = c.plan;
+        c.sel.pc = Math.floor((c.ev.clientX - r.left) / r.width * p.gridW);
+        c.sel.pr = Math.floor((c.ev.clientY - r.top) / r.height * p.gridH);
+        return true;
+      }
+      return false;
+    }
+  };
+
+  /* ============================================================ 03 vit */
+  FIG.vit = {
+    render(el, c) {
+      const p = c.plan, s = c.sel, E = root.Engine;
+      s.k = clamp(s.k == null ? Math.min(2, p.gridT - 1) : s.k, 0, p.gridT - 1);
+      if (c.step === 2 && s.layerFromStep !== 2) { s.layer = 0; s.layerFromStep = 2; }
+      if (c.step === 3 && s.layerFromStep !== 3) { s.layer = 7; s.layerFromStep = 3; }
+      s.layer = s.layer == null ? 0 : s.layer;
+      if (s.pr == null) { const b = root.Scene.boxAt(root.Scene.OBJECTS[0], sliceTime(p, s.k)); s.pr = Math.floor((b[1] + 20) * p.rh / 360 / 14); s.pc = Math.floor((b[0] + 60) * p.rw / 640 / 14); }
+      s.pr = clamp(s.pr, 0, p.gridH - 1); s.pc = clamp(s.pc, 0, p.gridW - 1);
+      const full = [7, 15, 23, 31].includes(s.layer);
+      // layer strip
+      let ls = '<div class="layers" role="group" aria-label="Vision blocks">';
+      for (let i = 0; i < 32; i++) ls += `<button class="lc${[7, 15, 23, 31].includes(i) ? ' full' : ''}${i === s.layer ? ' on' : ''}" data-layer="${i}" aria-label="block ${i}">${i}</button>`;
+      ls += `</div><p class="cap">Block <b>${s.layer}</b>: ${full ? 'full attention across the slice' : 'window attention (8×8 bricks)'} · tap a brick to see what it can attend to</p>`;
+      const cost = E.vitCost(p);
+      const fr = `<div class="frame"><canvas class="cv"></canvas><span class="dim">slice ${s.k} · ${p.gridH}×${p.gridW} bricks · ${cost.windows} windows</span></div>`;
+      // other slices
+      let th = '<div class="thumbs">';
+      const ks = [...new Set([0, Math.floor(p.gridT / 2), p.gridT - 1, s.k])].sort((a, b) => a - b).slice(0, 4);
+      ks.forEach(k => { th += `<figure class="th${k === s.k ? ' on' : ''}" data-k="${k}"><canvas class="tcv" data-k="${k}"></canvas><figcaption>${k === s.k ? 'this slice' : 'slice ' + k + ': never attended'}</figcaption></figure>`; });
+      th += '</div>';
+      const bars = `<div class="meter"><div class="mrow"><span>full attention</span><span class="mbar"><i style="width:100%"></i></span><span class="mv">${fmt(cost.fullPairs)} pairs</span></div>
+        <div class="mrow"><span>windowed</span><span class="mbar"><i class="acc" style="width:${Math.max(0.6, 100 * cost.windowPairs / cost.fullPairs).toFixed(1)}%"></i></span><span class="mv">${fmt(cost.windowPairs)} pairs</span></div></div>`;
+      // block anatomy
+      const W = Math.min(c.W, 520), bh = 132, bw = Math.min(118, (W - 60) / 4);
+      let a = svgOpen(W, bh, 'One vision block: RMSNorm, attention, add, RMSNorm, SwiGLU MLP, add');
+      const xs = [10, 10 + (bw + 14), 10 + 2 * (bw + 14), 10 + 3 * (bw + 14)];
+      const lab = [['RMSNorm', ''], ['Attention', '16 heads × 80'], ['RMSNorm', ''], ['SwiGLU MLP', '1,280→3,420→1,280']];
+      a += `<line class="bus" x1="4" y1="22" x2="${W - 4}" y2="22"/>` + txt(W - 6, 14, 'brick vector (1,280)', 'sm', 'end');
+      lab.forEach((l, i) => {
+        a += box(xs[i], 44, bw, 46, 'n' + on((c.step === 1) && (i === 1 || i === 3)));
+        a += txt(xs[i] + bw / 2, 66, l[0], 'lb');
+        if (l[1]) a += txt(xs[i] + bw / 2, 82, l[1], 'sm');
+      });
+      a += arrow(xs[0] + bw, 67, xs[1] - 2, 67) + arrow(xs[2] + bw, 67, xs[3] - 2, 67);
+      a += `<path class="ar" d="M${xs[1] + bw / 2} 44 V26" marker-end="url(#ah)"/><path class="ar" d="M${xs[3] + bw / 2} 44 V26" marker-end="url(#ah)"/>`;
+      a += txt(xs[1] + bw / 2 + 4, 38, '+', 'lb', 'start') + txt(xs[3] + bw / 2 + 4, 38, '+', 'lb', 'start');
+      a += txt(W / 2, 118, '× 32 blocks · positions: 2D RoPE (row, column)', 'sm');
+      a += '</svg>';
+      el.innerHTML = ls + fr + bars + (c.step >= 4 ? th : '') + (c.step <= 1 ? a : '');
+      const acc = css('--acc');
+      const ws = E.windows(p);
+      paintFrame(el.querySelector('.cv'), p, sliceTime(p, s.k), (g, sc) => {
+        gridLines(g, p, 14, 'rgba(255,255,255,0.35)', 0.5, sc);
+        if (c.step >= 2 || c.step === 0) {
+          ws.forEach((w, i) => {
+            g.fillStyle = ((w.r / 4 + w.c / 4) % 2) ? 'rgba(36,86,224,0.10)' : 'rgba(255,255,255,0.10)';
+            g.fillRect(w.c * 28, w.r * 28, w.w * 28, w.h * 28);
+            g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 1.5 / sc; g.strokeRect(w.c * 28, w.r * 28, w.w * 28, w.h * 28);
+          });
+        }
+        // scope of the selected brick
+        const mr = Math.floor(s.pr / 2), mc = Math.floor(s.pc / 2);
+        if (c.step >= 2) {
+          let x, y, ww, hh;
+          if (full) { x = 0; y = 0; ww = p.rw; hh = p.rh; }
+          else { const w = ws.find(w => mr >= w.r && mr < w.r + w.h && mc >= w.c && mc < w.c + w.w); x = w.c * 28; y = w.r * 28; ww = w.w * 28; hh = w.h * 28; }
+          g.fillStyle = 'rgba(0,0,0,0.42)';
+          g.beginPath(); g.rect(0, 0, p.rw, p.rh); g.rect(x, y, ww, hh); g.fill('evenodd');
+          g.strokeStyle = acc; g.lineWidth = 3 / sc; g.strokeRect(x, y, ww, hh);
+        }
+        g.fillStyle = acc; g.fillRect(s.pc * 14, s.pr * 14, 14, 14);
+      });
+      if (c.step >= 4) el.querySelectorAll('.tcv').forEach(cv => {
+        const k = +cv.dataset.k;
+        paintFrame(cv, p, sliceTime(p, k), (g) => { if (k !== s.k) { g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, 0, p.rw, p.rh); } });
+      });
+    },
+    click(t, c) {
+      if (t.dataset.layer != null) { c.sel.layer = +t.dataset.layer; return true; }
+      const th = t.closest('[data-k]'); if (th && th.dataset.k != null && !t.classList.contains('cv')) { c.sel.k = +th.dataset.k; return true; }
+      if (t.classList.contains('cv')) {
+        const r = t.getBoundingClientRect(), p = c.plan;
+        c.sel.pc = Math.floor((c.ev.clientX - r.left) / r.width * p.gridW);
+        c.sel.pr = Math.floor((c.ev.clientY - r.top) / r.height * p.gridH);
+        return true;
+      }
+      return false;
+    }
+  };
+
+  /* ============================================================ 04 merger */
+  FIG.merger = {
+    render(el, c) {
+      const p = c.plan, s = c.sel;
+      s.k = clamp(s.k == null ? Math.min(2, p.gridT - 1) : s.k, 0, p.gridT - 1);
+      if (s.mr == null) { const b = root.Scene.boxAt(root.Scene.OBJECTS[0], sliceTime(p, s.k)); s.mr = Math.floor((b[1] + 18) * p.rh / 360 / 28); s.mc = Math.floor((b[0] + 40) * p.rw / 640 / 28); }
+      s.mr = clamp(s.mr, 0, p.llmH - 1); s.mc = clamp(s.mc, 0, p.llmW - 1);
+      const fr = `<div class="frame"><canvas class="cv"></canvas><span class="dim">${c.step >= 3 ? `${p.llmH}×${p.llmW} tokens per slice` : `group (${s.mr}, ${s.mc}) · tap another`}</span></div>`;
+      // flow diagram (horizontal when there is room, vertical on a phone)
+      const W = Math.min(c.W, 600);
+      let d;
+      if (W >= 500) {
+        const H = 140;
+        d = svgOpen(W, H, 'Four 1,280-vectors concatenated to 5,120, MLP to one 2,048 token');
+        const x0 = 8, bw = 74;
+        for (let i = 0; i < 4; i++) d += `<rect class="vb${on(c.step === 0 || c.step === 1)}" x="${x0}" y="${14 + i * 18}" width="${bw}" height="12" rx="2"/>`;
+        d += txt(x0 + bw / 2, 100, '4 × 1,280', 'sm');
+        const cx = x0 + bw + 26, cw = 96;
+        d += arrow(x0 + bw + 4, 50, cx - 4, 50);
+        d += `<rect class="vb${on(c.step === 1)}" x="${cx}" y="40" width="${cw}" height="18" rx="2"/>` + txt(cx + cw / 2, 78, 'concat 5,120', 'sm');
+        const mx = cx + cw + 22, mw = 150;
+        d += arrow(cx + cw + 4, 50, mx - 4, 50);
+        d += box(mx, 26, mw, 48, 'n' + on(c.step === 2)) + txt(mx + mw / 2, 46, 'MLP', 'lb') + txt(mx + mw / 2, 64, '5,120→5,120→2,048', 'sm');
+        const tx = mx + mw + 20, tw = Math.max(40, W - tx - 8);
+        d += arrow(mx + mw + 4, 50, tx - 4, 50);
+        d += `<rect class="tok${on(c.step >= 2)}" x="${tx}" y="38" width="${tw}" height="22" rx="3"/>` + txt(tx + tw / 2, 78, '1 token (2,048)', 'sm');
+        d += txt(W / 2, 128, 'one token = 28×28 px × 2 frames', 'sm');
+      } else {
+        const H = 236, bw = W - 150;
+        d = svgOpen(W, H, 'Four 1,280-vectors concatenated to 5,120, MLP to one 2,048 token');
+        for (let i = 0; i < 4; i++) d += `<rect class="vb${on(c.step === 0 || c.step === 1)}" x="8" y="${8 + i * 14}" width="${bw * 0.25}" height="10" rx="2"/>`;
+        d += txt(bw * 0.25 + 18, 36, '4 × 1,280 bricks', 'sm', 'start');
+        d += arrow(8 + bw * 0.12, 66, 8 + bw * 0.12, 80);
+        d += `<rect class="vb${on(c.step === 1)}" x="8" y="84" width="${bw}" height="16" rx="2"/>` + txt(bw + 18, 97, 'concat 5,120', 'sm', 'start');
+        d += arrow(8 + bw / 2, 102, 8 + bw / 2, 116);
+        d += box(8, 120, bw, 48, 'n' + on(c.step === 2)) + txt(8 + bw / 2, 140, 'MLP', 'lb') + txt(8 + bw / 2, 158, '5,120→5,120→2,048', 'sm');
+        d += arrow(8 + bw / 2, 170, 8 + bw / 2, 184);
+        d += `<rect class="tok${on(c.step >= 2)}" x="8" y="188" width="${bw * 0.4}" height="20" rx="3"/>` + txt(bw * 0.4 + 18, 203, '1 token (2,048)', 'sm', 'start');
+        d += txt(8, 228, 'one token = 28×28 px × 2 frames', 'sm', 'start');
+      }
+      d += '</svg>';
+      // funnel
+      const rawN = p.totalFrames * p.width * p.height * 3, smp = p.nframes * p.rw * p.rh * 3, vit = p.patches * 1280, tok = p.videoTokens * 2048, kv = p.videoTokens * 18432;
+      const rows = [['raw video', rawN], ['sampled + resized', smp], ['bricks (same numbers)', p.patches * 1176], ['vision vectors', vit], ['video tokens', tok], ['their KV cache (36 layers)', kv]];
+      const lmax = Math.log10(Math.max(...rows.map(r => r[1])));
+      let fn = '<div class="funnel">';
+      rows.forEach((r, i) => {
+        const w = 8 + 92 * (Math.log10(r[1]) - 5) / Math.max(0.1, lmax - 5);
+        fn += `<div class="frow${on(c.step === 4 && (i === 4 || i === 5))}${i === 5 ? ' mem' : ''}"><span>${r[0]}</span><span class="fbar"><i style="width:${clamp(w, 4, 100).toFixed(1)}%"></i></span><span class="fv">${fmtBig(r[1])}</span></div>`;
+      });
+      fn += '<p class="cap">numbers kept at each stage (log scale)</p></div>';
+      el.innerHTML = fr + d + (c.step >= 3 ? fn : '');
+      const acc = css('--acc');
+      paintFrame(el.querySelector('.cv'), p, sliceTime(p, s.k), (g, sc) => {
+        gridLines(g, p, 14, 'rgba(255,255,255,0.28)', 0.5, sc);
+        gridLines(g, p, 28, 'rgba(255,255,255,0.85)', 1.1, sc);
+        g.strokeStyle = acc; g.lineWidth = 3 / sc; g.strokeRect(s.mc * 28, s.mr * 28, 28, 28);
+        g.fillStyle = 'rgba(36,86,224,0.25)'; g.fillRect(s.mc * 28, s.mr * 28, 28, 28);
+      });
+    },
+    click(t, c) {
+      if (t.classList.contains('cv')) {
+        const r = t.getBoundingClientRect(), p = c.plan;
+        c.sel.mc = Math.floor((c.ev.clientX - r.left) / r.width * p.llmW);
+        c.sel.mr = Math.floor((c.ev.clientY - r.top) / r.height * p.llmH);
+        return true;
+      }
+      return false;
+    }
+  };
+  function fmtBig(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + ' B';
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + ' M';
+    if (n >= 1e3) return (n / 1e3).toFixed(0) + ' k';
+    return String(n);
+  }
+
+  /* ============================================================ 05 splice */
+  const SYS = ['<|im_start|>', 'system', '\\n', 'You', ' are', ' a', ' helpful', ' assistant', '.', '<|im_end|>', '\\n', '<|im_start|>', 'user', '\\n'];
+  const ASST = ['<|im_end|>', '\\n', '<|im_start|>', 'assistant', '\\n'];
+  const SPECIAL_IDS = { '<|im_start|>': 151644, '<|im_end|>': 151645, '<|vision_start|>': 151652, '<|vision_end|>': 151653, '<|video_pad|>': 151656 };
+  function qTokens(q) { return q.match(/\s?[A-Za-z]+|\s?\d|[^\sA-Za-z\d]/g) || []; }
+  FIG.splice = {
+    render(el, c) {
+      const p = c.plan, s = c.sel, q = qTokens(c.st.question);
+      s.pick = s.pick || { kind: 'video', j: Math.floor(p.tokensPerSlice * 2.5) % p.videoTokens };
+      const chip = (tok, kind, attrs) => `<button class="tk ${kind}${s.pick.tok === tok && s.pick.kind === kind && !attrs ? ' on' : ''}" ${attrs || `data-tok="${esc(tok)}" data-kind="${kind}"`}>${esc(tok.replace(/^ /, '·'))}</button>`;
+      let h = '<div class="strip">';
+      SYS.forEach(t => { h += chip(t, SPECIAL_IDS[t] ? 'sp' : 'tx'); });
+      h += chip('<|vision_start|>', 'sp');
+      if (c.step === 0) {
+        h += chip('<|video_pad|>', 'sp');
+      } else {
+        const show = p.gridT <= 6 ? [...Array(p.gridT).keys()] : [0, 1, 2, -1, p.gridT - 2, p.gridT - 1];
+        show.forEach(k => {
+          if (k === -1) { h += `<span class="more">… ${p.gridT - 5} more slices …</span>`; return; }
+          const cells = Math.min(p.tokensPerSlice, 400);
+          let g = `<span class="vs" style="--cols:${p.llmW}">`;
+          for (let i = 0; i < cells; i++) {
+            const j = k * p.tokensPerSlice + i;
+            g += `<i class="${s.pick.kind === 'video' && s.pick.j === j ? 'on' : ''}" data-j="${j}"></i>`;
+          }
+          g += `</span>`;
+          h += `<span class="vslice${c.step >= 3 ? ' filled' : ''}"><span class="vt">slice ${k} · ${p.tokensPerSlice} tokens</span>${g}</span>`;
+        });
+      }
+      h += chip('<|vision_end|>', 'sp');
+      q.forEach(t => { h += chip(t, 'tx'); });
+      ASST.forEach(t => { h += chip(t, SPECIAL_IDS[t] ? 'sp' : 'tx'); });
+      h += '</div>';
+      // info panel
+      let info;
+      if (s.pick.kind === 'video') {
+        const pos = root.Engine.videoTokenPos(p, s.pick.j);
+        info = `<div class="info"><b>Video token #${fmt(s.pick.j)}</b> · sequence index ${fmt(p.start + s.pick.j)} · MRoPE (t, h, w) = (${pos.t}, ${pos.h}, ${pos.w})<br>slice ${pos.slice}, row ${pos.row}, column ${pos.col} of the merged grid<br>vector: <b>merger output #${fmt(s.pick.j)}</b>, written over the <code>&lt;|video_pad|&gt;</code> row${c.step >= 3 ? '' : ' (after the scatter step)'}<br>covers pixels x ${pos.col * 28}–${pos.col * 28 + 27}, y ${pos.row * 28}–${pos.row * 28 + 27} of frames ${2 * pos.slice} and ${2 * pos.slice + 1}</div>`;
+      } else {
+        const id = SPECIAL_IDS[s.pick.tok];
+        info = `<div class="info"><b>${esc(s.pick.tok)}</b> · ${id ? `special token, id <b>${id}</b>` : 'text token (id from the tokenizer; not loaded here)'}<br>vector: <b>row ${id ? id : 'id'} of the embedding table</b> E (151,936 × 2,048), a fixed weight</div>`;
+      }
+      const W = Math.min(c.W, 520);
+      let e = svgOpen(W, 96, 'Embedding table with one row highlighted');
+      e += `<rect class="n" x="10" y="10" width="${W * 0.42}" height="76" rx="3"/>`;
+      for (let i = 0; i < 18; i++) e += `<line class="rowl" x1="12" y1="${14 + i * 4}" x2="${10 + W * 0.42 - 2}" y2="${14 + i * 4}"/>`;
+      const hi = s.pick.kind === 'video' ? -1 : 6;
+      if (hi >= 0) e += `<rect class="hirow" x="12" y="${12 + hi * 4}" width="${W * 0.42 - 4}" height="4"/>`;
+      e += txt(10 + W * 0.21, 100 - 2, 'E: 151,936 × 2,048', 'sm');
+      const mx = W * 0.52;
+      e += `<rect class="${s.pick.kind === 'video' ? 'tok on' : 'n'}" x="${mx}" y="34" width="${W * 0.44}" height="22" rx="3"/>`;
+      e += txt(mx + W * 0.22, 26, s.pick.kind === 'video' ? 'merger output (2,048)' : 'looked-up row (2,048)', 'sm');
+      e += arrow(10 + W * 0.42 + 4, 45, mx - 4, 45, hi >= 0 ? 'ar on' : 'ar dimar');
+      e += '</svg>';
+      el.innerHTML = h + `<p class="cap">${c.step === 0 ? 'one placeholder before expansion' : `${fmt(p.videoTokens)} video positions · sequence length ${fmt(p.seqLen)} · tap a token`}</p>` + info + e;
+    },
+    click(t, c) {
+      if (t.dataset.j != null) { c.sel.pick = { kind: 'video', j: +t.dataset.j }; return true; }
+      if (t.dataset.tok != null) { c.sel.pick = { kind: t.dataset.kind, tok: t.dataset.tok }; return true; }
+      return false;
+    }
+  };
+
+  /* ============================================================ 06 mrope */
+  FIG.mrope = {
+    render(el, c) {
+      const p = c.plan, s = c.sel, E = root.Engine, m = E.MODELS.q25;
+      const N = p.seqLen;
+      if (s.i == null) s.i = p.textBefore + 1 + Math.floor(p.tokensPerSlice * 3.4);
+      s.i = clamp(s.i, 0, N - 1);
+      const pos = posOf(p, s.i);
+      // ruler: seconds vs t positions
+      const W = Math.min(c.W, 720), H = 150, x0 = 20, x1 = W - 20, dur = p.totalFrames / p.srcFps;
+      const X = sec => x0 + (x1 - x0) * sec / dur;
+      let r = svgOpen(W, H, 'Seconds ruler aligned with temporal positions');
+      r += `<line class="ax" x1="${x0}" y1="40" x2="${x1}" y2="40"/>` + txt(x0, 26, 'seconds', 'sm', 'start');
+      const stepS = dur <= 12 ? 1 : dur <= 30 ? 5 : dur <= 120 ? 10 : 60;
+      for (let sec = 0; sec <= dur + 1e-9; sec += stepS) r += `<line class="tick" x1="${X(sec)}" y1="36" x2="${X(sec)}" y2="44"/>` + (X(sec) < x1 - 10 ? txt(X(sec), 58, String(sec), 'sm') : '');
+      r += `<line class="ax" x1="${x0}" y1="100" x2="${x1}" y2="100"/>` + txt(x0, 124, 't position (video block, minus offset)', 'sm', 'start');
+      for (let k = 0; k < p.gridT; k++) {
+        const sec = p.sliceTimes[k], xx = X(sec), sel = pos.kind === 'video' && pos.slice === k;
+        r += `<line class="link${sel ? ' on' : ''}" x1="${xx}" y1="44" x2="${xx}" y2="96"/>`;
+        if (p.gridT <= 16 || sel || k === p.gridT - 1 || k === 0) r += `<text class="sm${sel ? ' acc' : ''}" x="${xx}" y="${sel ? 90 : 90}" text-anchor="middle">${p.tPos[k]}</text>`;
+        r += `<circle class="dot${sel ? ' on' : ''}" cx="${xx}" cy="100" r="${sel ? 5 : 3}"/>`;
+      }
+      r += txt(x1, 140, `slice = ${p.secondPerGrid.toFixed(2)} s → t steps by ${(p.secondPerGrid * 2).toFixed(2)}`, 'sm', 'end');
+      r += '</svg>';
+      // picker
+      const pk = `<div class="picker"><label for="mr-i">Token <b>${fmt(s.i)}</b> of ${fmt(N)}</label><input id="mr-i" type="range" min="0" max="${N - 1}" step="1" value="${s.i}" data-pick="1">
+        <div class="trip"><span class="kind">${pos.label}</span><span class="t">t <b>${pos.t}</b></span><span class="h">h <b>${pos.h}</b></span><span class="w">w <b>${pos.w}</b></span></div></div>`;
+      // dials
+      const cols = c.W < 420 ? 8 : 16, sz = Math.floor(Math.min(c.W, 720) / cols) - 4, rows = 64 / cols;
+      let dz = svgOpen(cols * (sz + 4), rows * (sz + 4) + 20, '64 rotary dials of one attention head for the selected token', 'fg dials');
+      for (let j = 0; j < 64; j++) {
+        const ax = E.mropeAxis(m, j), pv = pos[ax], ang = (pv * E.invFreq(m, j)) % (2 * Math.PI);
+        const cx = (j % cols) * (sz + 4) + sz / 2 + 2, cy = Math.floor(j / cols) * (sz + 4) + sz / 2 + 2, R = sz / 2 - 2;
+        const hl = c.step === 3 || c.step === 4 || (c.step === 1 && ax !== 't') || (c.step === 2 && ax === 't') || c.step === 0;
+        dz += `<g class="dial ${ax}${hl ? '' : ' faint'}"><circle cx="${cx}" cy="${cy}" r="${R}"/><line x1="${cx}" y1="${cy}" x2="${(cx + R * Math.cos(ang - Math.PI / 2)).toFixed(2)}" y2="${(cy + R * Math.sin(ang - Math.PI / 2)).toFixed(2)}"/></g>`;
+      }
+      dz += `<text class="sm" x="2" y="${rows * (sz + 4) + 16}">dials 0–15 turn with t (fastest) · 16–39 with h · 40–63 with w</text></svg>`;
+      // budget
+      const bud = `<div class="budget"><span>after the video, the next text position is</span><span><b class="acc">${p.nextOfficial}</b> official Qwen code (max + 1)</span><span><b>${p.nextTf524}</b> transformers 5.24.1 (max(h, w) only)</span><span>${fmt(p.videoTokens)} video tokens used only ${fmt(p.nextOfficial - p.start)} positions</span></div>`;
+      el.innerHTML = r + pk + dz + (c.step >= 4 ? bud : '');
+    },
+    input(t, c) { if (t.dataset.pick) { c.sel.i = +t.value; return true; } return false; },
+    click(t, c) { return false; }
+  };
+  function posOf(p, i) {
+    const vs = p.textBefore + 1, ve = vs + p.videoTokens;
+    if (i < p.textBefore) return { kind: 'text', label: 'text token', t: i, h: i, w: i };
+    if (i === p.textBefore) return { kind: 'text', label: '<|vision_start|>', t: i, h: i, w: i };
+    if (i < ve) { const q = root.Engine.videoTokenPos(p, i - vs); return { kind: 'video', label: `video · slice ${q.slice}, row ${q.row}, col ${q.col}`, slice: q.slice, t: q.t, h: q.h, w: q.w }; }
+    const off = i - ve, base = p.nextOfficial; // official convention
+    const lab = off === 0 ? '<|vision_end|>' : 'text token';
+    return { kind: 'text', label: lab, t: base + off, h: base + off, w: base + off };
+  }
+
+  root.FIG = FIG; root.FIGH = { esc, fmt, clamp, svgOpen, box, txt, arrow, on, paintFrame, sliceTime, gridLines, css, fmtBig, posOf, qTokens };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+;
+/* figures2.js */
+/* Figures for chapters 07-13. */
+(function (root) {
+  'use strict';
+  const FIG = root.FIG, H_ = root.FIGH;
+  const { esc, fmt, clamp, svgOpen, box, txt, arrow, on, paintFrame, sliceTime, css } = H_;
+
+  /* ============================================================ 07 layer */
+  FIG.layer = {
+    render(el, c) {
+      const W = Math.min(c.W, 640), S = c.step;
+      const H = 534;
+      let d = svgOpen(W, H, 'One decoder layer: RMSNorm, Q K V projections, MRoPE, causal attention, output projection, add, RMSNorm, SwiGLU MLP, add');
+      const bx = 64, bw = W - bx - 10;           // working column
+      d += `<line class="bus" x1="26" y1="8" x2="26" y2="${H - 8}"/>`;
+      d += `<text class="sm" x="16" y="${H / 2}" transform="rotate(-90 16 ${H / 2})" text-anchor="middle">residual stream · N × 2,048</text>`;
+      const row = (y, h, label, sub, active, cls) => box(bx, y, bw, h, (cls || 'n') + on(active)) + txt(bx + bw / 2, y + (sub ? h / 2 - 3 : h / 2 + 5), label, 'lb') + (sub ? txt(bx + bw / 2, y + h / 2 + 14, sub, 'sm') : '');
+      // read
+      d += `<path class="ar${on(S === 0)}" d="M26 30 H${bx - 4}" marker-end="url(#ah)"/>`;
+      d += row(12, 36, 'RMSNorm', '', S === 0);
+      // projections
+      const pw = (bw - 16) / 3, py = 64;
+      const narrow = pw < 120;
+      [['Q', narrow ? '16 × 128' : '16 heads × 128'], ['K', narrow ? '2 × 128' : '2 heads × 128'], ['V', narrow ? '2 × 128' : '2 heads × 128']].forEach((q, i) => {
+        const x = bx + i * (pw + 8);
+        d += box(x, py, pw, 44, (i === 0 ? 'n' : 'n mem') + on(S === 1)) + txt(x + pw / 2, py + 19, q[0], 'lb') + txt(x + pw / 2, py + 36, q[1], 'sm');
+      });
+      d += arrow(bx + bw / 2, 50, bx + bw / 2, py - 2);
+      // rope
+      d += row(122, 34, 'MRoPE rotates Q and K', '', S === 2);
+      // attention heatmap
+      const hy = 170, hs = Math.min(120, bw * 0.34), n = 8, cell = hs / n;
+      d += box(bx, hy, bw, hs + 30, 'n' + on(S === 3 || S === 4));
+      d += txt(bx + 10, hy + 18, 'softmax(QKᵀ/√128 + causal mask) · V', 'sm', 'start');
+      const hx = bx + 12, hy0 = hy + 24;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const w = j <= i ? Math.exp(-0.6 * (i - j)) * (j === 0 ? 1.6 : 1) : 0;
+        const z = j <= i ? clamp(w / 1.6, 0.08, 1) : 0;
+        d += `<rect x="${hx + j * cell}" y="${hy0 + i * cell}" width="${cell - 1}" height="${cell - 1}" class="${j <= i ? 'hm' : 'hmx'}" style="opacity:${j <= i ? (0.15 + 0.85 * z).toFixed(2) : 1}"/>`;
+      }
+      const gx = hx + hs + 18;
+      d += txt(gx, hy0 + 12, 'rows: queries', 'sm', 'start') + txt(gx, hy0 + 30, 'columns: keys', 'sm', 'start') + txt(gx, hy0 + 48, 'grey: future (masked)', 'sm', 'start') + txt(gx, hy0 + 66, 'ILLUSTRATIVE weights', 'sm', 'start');
+      // GQA
+      const gy = hy + hs + 44;
+      d += box(bx, gy, bw, 84, 'n' + on(S === 1 || S === 4));
+      const qw = (bw - 24) / 16;
+      for (let h = 0; h < 16; h++) d += `<rect class="qh" x="${bx + 12 + h * qw}" y="${gy + 10}" width="${qw - 2}" height="14" rx="2"/>`;
+      for (let g = 0; g < 2; g++) {
+        const kx = bx + 12 + (g * 8 + 3.5) * qw - 10;
+        d += `<rect class="kvh" x="${kx}" y="${gy + 44}" width="${qw * 1 + 20}" height="14" rx="2"/>`;
+        for (let h = g * 8; h < g * 8 + 8; h++) d += `<line class="thin" x1="${bx + 12 + h * qw + qw / 2 - 1}" y1="${gy + 24}" x2="${kx + (qw + 20) / 2}" y2="${gy + 44}"/>`;
+      }
+      d += txt(bx + bw - 8, gy + 76, bw < 360 ? '16 query heads share 2 KV heads' : '16 query heads (white) share 2 KV heads (yellow)', 'sm', 'end');
+      // output + add
+      const oy = gy + 98;
+      d += row(oy, 34, 'concat 16 heads → o_proj (2,048)', '', S === 4);
+      d += `<path class="ar${on(S === 5)}" d="M${bx - 4} ${oy + 17} H30" marker-end="url(#ah)"/>` + `<circle class="plus${on(S === 5)}" cx="26" cy="${oy + 17}" r="9"/>` + txt(26, oy + 22, '+', 'lb');
+      // mlp
+      const my = oy + 50;
+      d += `<path class="ar${on(S === 6)}" d="M26 ${my + 8} H${bx - 4}" marker-end="url(#ah)"/>`;
+      d += row(my, 52, 'RMSNorm → SwiGLU MLP', '2,048 → 11,008 → 2,048 · this token only', S === 6);
+      d += `<path class="ar${on(S === 6)}" d="M${bx - 4} ${my + 40} H30" marker-end="url(#ah)"/>` + `<circle class="plus${on(S === 6)}" cx="26" cy="${my + 40}" r="9"/>` + txt(26, my + 45, '+', 'lb');
+      d += '</svg>';
+      el.innerHTML = d + `<div class="pcount"><span>attention <b>9.44 M</b></span><span>MLP <b>67.6 M</b></span><span>norms <b>4 k</b></span><span>per layer <b>77.1 M</b></span></div>`;
+    }
+  };
+
+  /* ============================================================ 08 stack */
+  FIG.stack = {
+    render(el, c) {
+      const s = c.sel, S = c.step;
+      s.layer = s.layer == null ? 18 : s.layer;
+      if (S === 4 && s.fromStep !== 4) { s.layer = 20; s.fromStep = 4; }
+      const W = Math.min(c.W, 640), H = 380, cols = ['sys', 'user', 'v0', 'v0', 'v1', 'v1', 'v2', 'v2', 'q', 'q', 'asst', 'out'];
+      const x0 = 34, cw = (W - x0 - 8) / cols.length, y0 = 16, rh = (H - 70) / 36;
+      let d = svgOpen(W, H, 'Grid of 12 positions by 36 layers, residual stream upward and attention sideways');
+      for (let l = 0; l < 36; l++) {
+        const y = y0 + (35 - l) * rh;
+        const sel = l === s.layer;
+        cols.forEach((k, i) => {
+          d += `<rect class="cell ${k[0] === 'v' ? 'v' : 't'}${sel ? ' sel' : ''}" x="${x0 + i * cw + 1}" y="${y}" width="${cw - 2}" height="${rh - 1}"/>`;
+        });
+        if (l % 5 === 0 || l === 35) d += txt(x0 - 6, y + rh - 1, String(l + 1), 'sm', 'end');
+      }
+      // upward arrow on last column
+      if (S >= 1) d += `<path class="ar${on(S === 1)}" d="M${x0 + 11.5 * cw} ${y0 + 36 * rh + 4} V${y0 - 2}" marker-end="url(#ah)"/>`;
+      // sideways arcs at selected layer from 'out' column to earlier ones
+      if (S >= 2) {
+        const y = y0 + (35 - s.layer) * rh + rh / 2;
+        [2, 4, 6, 8].forEach(i => { d += `<path class="arc${on(S === 2 || S === 4)}" d="M${x0 + 11.5 * cw} ${y} Q ${x0 + (i + 11.5) / 2 * cw} ${y - 30} ${x0 + (i + 0.5) * cw} ${y}" marker-end="url(#ah)"/>`; });
+      }
+      const lab = W < 520 ? ['sys', '', 's0', '', 's1', '', 's2', '', 'q', '', '', 'next'] : ['system', 'user', 'slice 0', '', 'slice 1', '', 'slice 2', '', 'question', '', 'asst.', 'next'];
+      lab.forEach((t, i) => { if (t) d += `<text class="sm" x="${x0 + (i + (/^s(lice )?\d/.test(t) ? 1 : 0.5)) * cw}" y="${H - 34}" text-anchor="middle">${t}</text>`; });
+      d += txt(x0, H - 12, 'positions →   layers ↑ (1 = bottom)', 'sm', 'start');
+      d += '</svg>';
+      const band = s.layer < 12 ? ['early (1–12)', 'local and low-level features of each token; visual tokens still close to the merger output'] :
+        s.layer < 24 ? ['middle (13–24)', 'object and relation information is reported to be most decodable here in LLaVA-style models'] :
+          ['late (25–36)', 'shaping the next-token choice; the logit lens starts to show the answer'];
+      const lens = s.layer < 12 ? ['the', '\\n', ' a'] : s.layer < 24 ? [' car', ' red', '{'] : ['{', '```', ' The'];
+      const ctrl = `<div class="picker"><label for="st-l">Layer <b>${s.layer + 1}</b> of 36</label><input id="st-l" type="range" min="0" max="35" step="1" value="${s.layer}" data-layer="1"></div>
+        <div class="info"><b>${band[0]}</b>: ${band[1]}. <span class="tag">NOT FIXED YET for Qwen2.5-VL</span>${S >= 4 ? `<br>Logit lens at this layer, last position, box task: top tokens ${lens.map(x => `<code>${esc(x)}</code>`).join(' ')} <span class="tag">ILLUSTRATIVE</span>` : ''}</div>
+        <div class="pmass"><div class="mrow"><span>embedding table</span><span class="mbar"><i style="width:${(311 / 2775 * 100).toFixed(1)}%"></i></span><span class="mv">311 M</span></div>
+        <div class="mrow"><span>36 layers</span><span class="mbar"><i style="width:100%"></i></span><span class="mv">2,775 M</span></div>
+        <div class="mrow"><span>vision + merger</span><span class="mbar"><i style="width:${(669 / 2775 * 100).toFixed(1)}%"></i></span><span class="mv">669 M</span></div></div>`;
+      el.innerHTML = d + ctrl;
+    },
+    input(t, c) { if (t.dataset.layer) { c.sel.layer = +t.value; return true; } return false; }
+  };
+
+  /* ============================================================ 09 kv */
+  FIG.kv = {
+    render(el, c) {
+      const p = c.plan, s = c.sel, S = c.step, E = root.Engine;
+      if (s.phase == null) s.phase = 'prefill';
+      s.dec = s.dec || 0;
+      const prompt = p.seqLen, gen = s.phase === 'empty' ? 0 : s.dec, inCache = s.phase === 'empty' ? 0 : prompt + gen;
+      const W = Math.min(c.W, 720);
+      // shelves
+      const H = 250, x0 = 46, x1 = W - 8, y0 = 18, rows = 36, rh = (H - 46) / rows;
+      const cap = Math.max(prompt + 400, prompt * 1.15);
+      const X = n => x0 + (x1 - x0) * n / cap;
+      let d = svgOpen(W, H, 'KV cache: 36 layers, each with keys and values for every cached token');
+      const segs = [[0, p.textBefore + 1, 'ctx'], [p.textBefore + 1, p.textBefore + 1 + p.videoTokens, 'cv'], [p.textBefore + 1 + p.videoTokens, prompt, 'ctx'], [prompt, prompt + gen, 'cg']];
+      for (let l = 0; l < rows; l++) {
+        const y = y0 + (rows - 1 - l) * rh;
+        d += `<rect class="shelf" x="${x0}" y="${y}" width="${x1 - x0}" height="${rh - 1}"/>`;
+        segs.forEach(([a, b, k]) => { const bb = Math.min(b, inCache); if (bb > a) d += `<rect class="${k}" x="${X(a)}" y="${y}" width="${Math.max(0.8, X(bb) - X(a))}" height="${rh - 1}"/>`; });
+        if (l === 0 || l === 35 || l === 17) d += txt(x0 - 6, y + rh - 1, 'L' + (l + 1), 'sm', 'end');
+      }
+      if (S >= 2 && gen > 0) d += `<line class="newcol" x1="${X(inCache) + 1}" y1="${y0 - 4}" x2="${X(inCache) + 1}" y2="${y0 + rows * rh + 2}"/>`;
+      d += txt(x0, H - 14, `K and V for ${fmt(inCache)} tokens × 36 layers = ${E.fmtBytes(inCache * p.kvPerToken)}`, 'sm', 'start');
+      d += txt(x1, H - 14, gen ? `+${gen} generated` : '', 'sm', 'end');
+      d += '</svg>';
+      const ctl = `<div class="btns"><button data-act="prefill">Prefill prompt</button><button data-act="dec1">Decode 1 token</button><button data-act="dec30">Decode 30 (one box)</button><button data-act="reset">Empty</button></div>
+        <p class="cap">legend: <span class="sw ctx"></span> text <span class="sw cv"></span> video <span class="sw cg"></span> generated · every token adds ${E.fmtBytes(p.kvPerToken)} (all 36 layers)</p>`;
+      // growth chart
+      const gw = W, gh = 210, g0 = 52, g1 = gw - 12, gy0 = 14, gy1 = gh - 34;
+      const durs = []; for (let t = 2; t <= 600; t += (t < 60 ? 2 : 10)) durs.push(t);
+      const pts = durs.map(t => { try { const q = E.videoPlan({ width: p.width, height: p.height, duration: t, srcFps: p.srcFps, fps: p.fps, textBefore: p.textBefore, textAfter: p.textAfter }); return [t, q.kvBytes / 2 ** 30, q.nframes]; } catch (e) { return null; } }).filter(Boolean);
+      const weights = E.MODELS.q25.params.total * 2 / 2 ** 30, gpu = 16e9 / 2 ** 30;
+      const ymax = Math.max(gpu * 1.08, weights + Math.max(...pts.map(q => q[1])) * 1.05);
+      const GX = t => g0 + (g1 - g0) * Math.log(t / 2) / Math.log(600 / 2), GY = v => gy1 - (gy1 - gy0) * v / ymax;
+      let ch = svgOpen(gw, gh, 'Memory needed versus video length: weights plus KV cache, against a 16 GB GPU');
+      ch += `<rect class="wband" x="${g0}" y="${GY(weights)}" width="${g1 - g0}" height="${gy1 - GY(weights)}"/>`;
+      ch += `<path class="kvarea" d="M${GX(pts[0][0])} ${GY(weights)} ${pts.map(q => `L${GX(q[0]).toFixed(1)} ${GY(weights + q[1]).toFixed(1)}`).join(' ')} L${GX(pts[pts.length - 1][0])} ${GY(weights)} Z"/>`;
+      ch += `<line class="gpu" x1="${g0}" y1="${GY(gpu)}" x2="${g1}" y2="${GY(gpu)}"/>` + txt(g0 + 6, GY(gpu) - 6, W < 520 ? '16 GB GPU' : '16 GB GPU (weights + cache must fit; activations not shown)', 'sm', 'start');
+      ch += txt(g0 + 6, GY(weights / 2) + 4, `weights ${weights.toFixed(1)} GiB`, 'sm', 'start');
+      const cur = clamp(p.duration, 2, 600), cq = E.videoPlan({ width: p.width, height: p.height, duration: cur, srcFps: p.srcFps, fps: p.fps, textBefore: p.textBefore, textAfter: p.textAfter });
+      ch += `<circle class="dot on" cx="${GX(cur)}" cy="${GY(weights + cq.kvBytes / 2 ** 30)}" r="5"/>`;
+      ch += txt(clamp(GX(cur), g0 + 70, g1 - 70), GY(weights + cq.kvBytes / 2 ** 30) - 10, `your clip: +${E.fmtBytes(cq.kvBytes)} cache`, 'sm acc');
+      (W < 520 ? [2, 10, 60, 600] : [2, 10, 30, 60, 120, 300, 600]).forEach(t => { ch += `<line class="tick" x1="${GX(t)}" y1="${gy1}" x2="${GX(t)}" y2="${gy1 + 5}"/>` + txt(GX(t), gy1 + 18, t < 60 ? t + ' s' : (t / 60) + ' min', 'sm'); });
+      [0, 4, 8, 12, 16].forEach(v => { if (v <= ymax) ch += txt(g0 - 6, GY(v) + 4, v + ' GiB', 'sm', 'end'); });
+      const capAt = pts.find(q => q[2] >= 768);
+      if (capAt) ch += `<line class="capl" x1="${GX(capAt[0])}" y1="${gy0}" x2="${GX(capAt[0])}" y2="${gy1}"/>` + txt(GX(capAt[0]) - 4, GY(weights) - 8, '768-frame cap', 'sm', 'end');
+      ch += '</svg>';
+      // comparison cards
+      const cards = `<div class="cards">
+        <div class="card"><b>Weights</b><span>fixed numbers learned in training, shared by every input</span><span class="k">${(E.MODELS.q25.params.total / 1e9).toFixed(2)} B params · ${weights.toFixed(1)} GiB</span></div>
+        <div class="card"><b>Input embedding</b><span>one 2,048 vector per token at the bottom (table row or merger output)</span><span class="k">${fmt(p.seqLen)} × 2,048 · used once</span></div>
+        <div class="card"><b>Hidden states</b><span>the residual stream inside a layer; thrown away after use</span><span class="k">N × 2,048 per layer · transient</span></div>
+        <div class="card mem"><b>KV cache</b><span>keys (rotated) and values of every past token, every layer; kept</span><span class="k">${fmt(p.seqLen)} × 36 × 512 · ${E.fmtBytes(p.kvBytes)}</span></div></div>`;
+      // the only channel: what a new token can read from an earlier one
+      let oc = '';
+      if (S === 0) {
+        const ow = Math.min(c.W, 600), L = 3, rowH = 58;
+        oc = svgOpen(ow, 30 + L * rowH, 'At every layer a new token reads only the key and value of an earlier token');
+        const ex = 10, nx = ow - 150;
+        for (let l = 0; l < L; l++) {
+          const y = 14 + (L - 1 - l) * rowH;
+          oc += box(ex, y, 140, 40, 'n') + txt(ex + 8, y + 16, `earlier token · L${l === 2 ? 36 : l + 1}`, 'sm', 'start');
+          oc += `<rect class="kvh" x="${ex + 8}" y="${y + 22}" width="28" height="12" rx="2"/><rect class="kvh" x="${ex + 40}" y="${y + 22}" width="28" height="12" rx="2"/>`;
+          oc += txt(ex + 22, y + 32, 'K', 'sm') + txt(ex + 54, y + 32, 'V', 'sm');
+          oc += txt(ex + 104, y + 32, 'q, mlp ✕', 'sm');
+          oc += box(nx, y, 140, 40, 'n on') + txt(nx + 70, y + 25, 'new token · attention', 'sm');
+          oc += arrow(ex + 70, y + 28, nx - 4, y + 22, 'ar on');
+        }
+        oc += '</svg>';
+      }
+      el.innerHTML = (S === 0 ? oc : '') + d + ctl + (S >= 3 ? ch : '') + (S === 0 || S >= 4 ? cards : '');
+    },
+    click(t, c) {
+      const a = t.dataset.act; if (!a) return false;
+      const s = c.sel;
+      if (a === 'prefill') { s.phase = 'prefill'; s.dec = 0; }
+      if (a === 'dec1') { s.phase = 'prefill'; s.dec = (s.dec || 0) + 1; }
+      if (a === 'dec30') { s.phase = 'prefill'; s.dec = (s.dec || 0) + 30; }
+      if (a === 'reset') { s.phase = 'empty'; s.dec = 0; }
+      return true;
+    }
+  };
+
+  /* ============================================================ 10 output */
+  FIG.output = {
+    render(el, c) {
+      const p = c.plan, s = c.sel, S = c.step, Sc = root.Scene;
+      const k = Math.min(2, p.gridT - 1), t0 = sliceTime(p, k);
+      const b = Sc.boxAt(Sc.OBJECTS[0], t0).map((v, i) => Math.round(v * (i % 2 ? p.rh / 360 : p.rw / 640)));
+      const json = `{"bbox_2d": [${b.join(', ')}], "label": "red car"}`;
+      const toks = json.match(/\d|\s?[A-Za-z_]+|[^\sA-Za-z\d]/g) || [];
+      s.n = s.n == null ? toks.length : clamp(s.n, 0, toks.length);
+      const W = Math.min(c.W, 640), nar = W < 520;
+      const lg = [['{', 0.62], [' The', 0.14], ['```', 0.09], ['[', 0.06], [' I', 0.04], ['…', 0.05]];
+      let d;
+      if (!nar) {
+        d = svgOpen(W, 170, 'Last hidden vector, final norm, multiply by the tied embedding table, logits, softmax, next token');
+        d += `<rect class="tok${on(S === 0)}" x="8" y="20" width="${W * 0.2}" height="18" rx="3"/>` + txt(8 + W * 0.1, 56, 'last vector', 'sm');
+        d += arrow(12 + W * 0.2, 29, W * 0.26, 29);
+        d += box(W * 0.27, 6, W * 0.2, 46, 'n' + on(S === 1)) + txt(W * 0.37, 26, 'norm · Eᵀ', 'lb') + txt(W * 0.37, 42, 'tied table', 'sm');
+        d += arrow(W * 0.47 + 4, 29, W * 0.53, 29);
+        lg.forEach((q, i) => { const bw = (W * 0.3) * q[1] / 0.62; d += `<rect class="lgb${i === 0 && S >= 2 ? ' on' : ''}" x="${W * 0.55}" y="${8 + i * 16}" width="${bw}" height="12" rx="2"/>` + `<text class="sm" x="${W * 0.55 + bw + 4}" y="${18 + i * 16}">${esc(q[0])} ${(q[1] * 100).toFixed(0)}%</text>`; });
+        d += txt(W * 0.55, 118, '151,936 logits → softmax (top 6, ILLUSTRATIVE)', 'sm', 'start');
+        d += `<path class="ar${on(S === 3)}" d="M${W * 0.75} 126 V150 H20 V44" marker-end="url(#ah)"/>` + txt(W * 0.4, 164, 'append the token, run 36 layers again, +1 KV column', 'sm');
+      } else {
+        d = svgOpen(W, 250, 'Last hidden vector, final norm, multiply by the tied embedding table, logits, softmax, next token');
+        d += `<rect class="tok${on(S === 0)}" x="8" y="8" width="${W * 0.36}" height="18" rx="3"/>` + txt(W * 0.36 + 16, 22, 'last vector (2,048)', 'sm', 'start');
+        d += arrow(8 + W * 0.18, 28, 8 + W * 0.18, 42);
+        d += box(8, 46, W * 0.5, 42, 'n' + on(S === 1)) + txt(8 + W * 0.25, 66, 'norm · Eᵀ', 'lb') + txt(8 + W * 0.25, 81, 'tied table', 'sm');
+        d += arrow(8 + W * 0.18, 90, 8 + W * 0.18, 104);
+        lg.forEach((q, i) => { const bw = (W * 0.55) * q[1] / 0.62; d += `<rect class="lgb${i === 0 && S >= 2 ? ' on' : ''}" x="8" y="${108 + i * 17}" width="${bw}" height="12" rx="2"/>` + `<text class="sm" x="${bw + 14}" y="${118 + i * 17}">${esc(q[0])} ${(q[1] * 100).toFixed(0)}%</text>`; });
+        d += txt(8, 226, '151,936 logits → softmax (top 6, ILLUSTRATIVE)', 'sm', 'start');
+        d += txt(8, 244, '↻ append, run 36 layers again, +1 KV column', 'sm', 'start');
+      }
+      d += '</svg>';
+      // typed output
+      let ty = '<div class="typed">';
+      toks.forEach((tk, i) => { ty += `<span class="ot${i < s.n ? '' : ' fut'}${/\d/.test(tk) ? ' dg' : ''}${i === s.n - 1 ? ' on' : ''}">${esc(tk.replace(/^ /, '·'))}</span>`; });
+      ty += '</div>';
+      const kvAdd = root.Engine.fmtBytes(s.n * p.kvPerToken);
+      const pk = `<div class="picker"><label for="out-n">Decode step <b>${s.n}</b> of ${toks.length} · cache +${kvAdd}</label><input id="out-n" type="range" min="0" max="${toks.length}" step="1" value="${s.n}" data-n="1"></div>`;
+      const fr = `<div class="frame"><canvas class="cv"></canvas><span class="dim">resized frame ${p.rw}×${p.rh}, slice ${k} · box in its pixels</span></div>`;
+      el.innerHTML = d + pk + ty + '<p class="cap">digits are single tokens (Qwen tokenizer); other token boundaries here are approximate</p>' + (S >= 4 ? fr : '');
+      if (S >= 4) {
+        const acc = css('--acc');
+        paintFrame(el.querySelector('.cv'), p, t0, (g, sc) => {
+          if (s.n >= toks.length - 8) { g.strokeStyle = acc; g.lineWidth = 3 / sc; g.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); }
+          g.fillStyle = acc; g.font = `${14 / sc * 1.4}px Inter, sans-serif`;
+          g.fillText(`(${b[0]}, ${b[1]})`, b[0], b[1] - 6 / sc);
+        });
+      }
+    },
+    input(t, c) { if (t.dataset.n) { c.sel.n = +t.value; return true; } return false; }
+  };
+
+  /* ============================================================ 11 tasks */
+  const TASKS = {
+    caption: { q: 'Describe what happens in this video.', a: 'A red car drives along the lower lane, waits at a red light, then continues; a blue car passes the other way and a yellow van stays parked.', focus: 'all' },
+    box: { q: 'Find the red car in the first second and give its box.', a: null, focus: 'box' },
+    when: { q: 'When does the red car stop? Answer in seconds.', a: 'The red car is stopped from about 3.0 to 5.0 seconds.', focus: 'when' },
+    track: { q: 'Track the red car: give its ID and box in every frame.', a: null, focus: 'track' }
+  };
+  FIG.tasks = {
+    render(el, c) {
+      const p = c.plan, s = c.sel, Sc = root.Scene;
+      const keys = Object.keys(TASKS);
+      s.task = s.task || keys[c.step] || 'track';
+      if (s.fromStep !== c.step) { s.task = keys[c.step] || s.task; s.fromStep = c.step; }
+      const T = TASKS[s.task];
+      const car = Sc.OBJECTS[0];
+      const bAt = k => Sc.boxAt(car, sliceTime(p, k)).map((v, i) => Math.round(v * (i % 2 ? p.rh / 360 : p.rw / 640)));
+      let ans = T.a;
+      if (s.task === 'box') ans = `{"bbox_2d": [${bAt(0).join(', ')}], "label": "red car"}`;
+      if (s.task === 'track') ans = [0, 1, 2].filter(k => k < p.gridT).map(k => `Frame ${2 * k}: ID 1 [${bAt(k).join(', ')}]`).join('\n') + '\n…';
+      const seg = `<div class="seg" role="tablist">${keys.map(k => `<button role="tab" aria-selected="${k === s.task}" class="${k === s.task ? 'on' : ''}" data-task="${k}">${k === 'caption' ? 'Caption' : k === 'box' ? 'Box' : k === 'when' ? 'When' : 'Track'}</button>`).join('')}</div>`;
+      const qa = `<div class="qa"><p><span class="role">user</span> [video: ${fmt(p.videoTokens)} tokens] ${esc(T.q)}</p><p class="ansr"><span class="role">model</span> <span class="mono">${esc(ans)}</span></p><p class="cap">answer and heat: ILLUSTRATIVE · geometry from the scene</p></div>`;
+      const show = [...new Set([0, Math.min(1, p.gridT - 1), Math.min(2, p.gridT - 1), Math.min(3, p.gridT - 1), Math.min(4, p.gridT - 1), p.gridT - 1])];
+      let th = '<div class="thumbs six">';
+      show.forEach(k => { th += `<figure class="th"><canvas class="tcv" data-k="${k}"></canvas><figcaption>slice ${k} · ${p.sliceTimes[k].toFixed(1)} s · t=${p.tPos[k]}</figcaption></figure>`; });
+      th += '</div>';
+      const why = {
+        caption: 'Each answer word may attend to all video tokens; heat is spread over every moving object.',
+        box: 'The digits must read the car\'s tokens in the first slice and their (h, w) positions; the numbers are pixels of the resized frame.',
+        when: 'Seconds come from t positions: slices at t = 6, 8, 10 (3 to 5 s) show the car not moving. The tempo lives in the gaps between t values.',
+        track: 'Each frame\'s box must read that slice\'s car tokens, and "ID 1" must stay attached to the same car across slices the vision encoder never linked.'
+      }[s.task];
+      el.innerHTML = qa + th + `<p class="info">${esc(why)}</p>`;
+      el.querySelectorAll('.tcv').forEach(cv => {
+        const k = +cv.dataset.k, t0 = sliceTime(p, k), sec = p.sliceTimes[k];
+        paintFrame(cv, p, t0, (g) => {
+          const heat = (o, a) => { Sc.tokenCells(o, t0, p.rw, p.rh, 28).forEach(([r, cc]) => { g.fillStyle = `rgba(36,86,224,${a})`; g.fillRect(cc * 28, r * 28, 28, 28); }); };
+          if (s.task === 'caption') Sc.OBJECTS.forEach(o => heat(o, 0.32));
+          if (s.task === 'box' && k === 0) heat(car, 0.55);
+          if (s.task === 'when') heat(car, (sec >= 2.6 && sec <= 5.2) ? 0.6 : 0.15);
+          if (s.task === 'track') heat(car, 0.5);
+        });
+      });
+    },
+    click(t, c) { if (t.dataset.task) { c.sel.task = t.dataset.task; return true; } return false; }
+  };
+
+  /* ============================================================ 12 qwen3 */
+  FIG.qwen3 = {
+    render(el, c) {
+      const p = c.plan, q = c.plan3, E = root.Engine, S = c.step;
+      const r = (k, a, b, hi) => `<tr${hi ? ' class="on"' : ''}><td>${k}</td><td>${a}</td><td>${b}</td></tr>`;
+      const tb = `<div class="scroll"><table class="cmp"><thead><tr><th></th><th>Qwen2.5-VL-3B</th><th>Qwen3-VL-4B</th></tr></thead><tbody>
+        ${r('vision encoder', 'own ViT, 32 layers, width 1,280', 'SigLIP2-Large, 24 layers, width 1,024', S === 0)}
+        ${r('patch / token', '14 px / 28×28 px', '16 px / 32×32 px', S === 0)}
+        ${r('ViT attention', '28 window + 4 full blocks, within each slice', 'full attention within each slice (2D RoPE + interpolated absolute positions)', S === 0)}
+        ${r('extra visual paths', 'none', 'DeepStack: ViT 5, 11, 17 → added after LLM layers 0, 1, 2', S === 1)}
+        ${r('position dials', 'chunked t16 · h24 · w24', 'interleaved t24 · h20 · w20', S === 2)}
+        ${r('time', 't positions = 2 × seconds', '"&lt;3.0 seconds&gt;" text before each slice', S === 3)}
+        ${r('decoder', '36 layers, width 2,048, 16 q / 2 kv heads', '36 layers, width 2,560, 32 q / 8 kv heads', S === 4)}
+        ${r('KV per token', '<b>36 KiB</b>', '<b>144 KiB</b>', S === 4)}
+        ${r('native context', '32,768 trained (128,000 max positions)', '262,144 (256K)', false)}
+        <tr class="sub"><td colspan="3">your clip: ${p.width}×${p.height}, ${p.duration} s, ${p.fps} fps</td></tr>
+        ${r('resized frame', `${p.rw}×${p.rh}`, `${q.rw}×${q.rh}`, S === 0)}
+        ${r('tokens per slice', fmt(p.tokensPerSlice), fmt(q.tokensPerSlice), S === 0)}
+        ${r('video tokens', fmt(p.videoTokens), fmt(q.videoTokens) + ` + ≈${fmt(q.seqLen - q.videoTokens - q.textBefore - q.textAfter)} timestamp/marker tokens`, S === 3)}
+        ${r('KV cache for the prompt', E.fmtBytes(p.kvBytes), E.fmtBytes(q.kvBytes), S === 4)}
+        </tbody></table></div>`;
+      // dial strips
+      const W = Math.min(c.W, 720), cw = (W - 16) / 64;
+      let d = svgOpen(W, 92, 'Axis of each of 64 dials: chunked in Qwen2.5-VL, interleaved in Qwen3-VL');
+      [['q25', 'Qwen2.5-VL (chunked)'], ['q3', 'Qwen3-VL (interleaved)']].forEach(([id, name], row) => {
+        const m = E.MODELS[id];
+        for (let j = 0; j < 64; j++) d += `<rect class="ax-${E.mropeAxis(m, j)}" x="${8 + j * cw}" y="${16 + row * 40}" width="${cw - 1}" height="16"/>`;
+        d += txt(8, 12 + row * 40, name, 'sm', 'start');
+      });
+      d += txt(W - 8, 88, 'fast dials ← → slow dials · ■ t ■ h ■ w', 'sm', 'end') + '</svg>';
+      // deepstack
+      const dw = Math.min(c.W, 560);
+      let ds = svgOpen(dw, 150, 'DeepStack: three vision layers feed separate mergers whose outputs are added after decoder layers 0, 1, 2');
+      const vx = 10, lx = dw * 0.58;
+      for (let i = 0; i < 24; i++) ds += `<rect class="cell t${[5, 11, 17].includes(i) ? ' sel' : ''}" x="${vx}" y="${140 - (i + 1) * 5.4}" width="${dw * 0.22}" height="4.4"/>`;
+      ds += txt(vx + dw * 0.11, 10, 'vision 24 layers', 'sm');
+      for (let i = 0; i < 6; i++) ds += `<rect class="cell v${i < 3 ? ' sel' : ''}" x="${lx}" y="${140 - (i + 1) * 20}" width="${dw * 0.36}" height="16"/>` + txt(lx + dw * 0.36 + 4, 140 - (i + 1) * 20 + 12, i < 3 ? `L${i}` : (i === 5 ? '… L35' : ''), 'sm', 'start');
+      [5, 11, 17].forEach((v, i) => { ds += `<path class="arc${on(S === 1)}" d="M${vx + dw * 0.22} ${140 - (v + 1) * 5.4 + 2} C ${dw * 0.42} ${140 - (v + 1) * 5.4} ${dw * 0.44} ${140 - (i + 1) * 20 + 8} ${lx - 2} ${140 - (i + 1) * 20 + 8}" marker-end="url(#ah)"/>`; });
+      ds += txt(dw * 0.4, 146, 'own merger each · added at video positions', 'sm');
+      ds += '</svg>';
+      el.innerHTML = tb + d + (S === 1 || S >= 3 ? ds : '');
+    }
+  };
+
+  /* ============================================================ 13 identity */
+  FIG.identity = {
+    render(el, c) {
+      const p = c.plan, S = c.step, Sc = root.Scene, car = Sc.OBJECTS[0];
+      const ks = [...new Set([0, Math.floor((p.gridT - 1) / 2), p.gridT - 1])];
+      let h = '<div class="thumbs three">';
+      ks.forEach(k => { h += `<figure class="th"><canvas class="tcv" data-k="${k}"></canvas><figcaption>slice ${k} · ${Sc.tokenCells(car, sliceTime(p, k), p.rw, p.rh, 28).length} car tokens</figcaption></figure>`; });
+      h += '</div>';
+      const W = Math.min(c.W, 640), cw = (W - 16) / ks.length;
+      let d = svgOpen(W, 214, 'Candidate homes of identity: object tokens with their cached keys and values, written ID tokens, attention links between them');
+      // A: KV stacks of the car tokens per slice
+      ks.forEach((k, i) => {
+        const x = 8 + i * cw + cw * 0.18, w = cw * 0.64;
+        for (let l = 0; l < 6; l++) d += `<rect class="${S === 0 ? 'kvh' : 'cell v'}" x="${x}" y="${8 + l * 8}" width="${w}" height="6" rx="1"/>`;
+        d += txt(x + w / 2, 70, `K,V of car tokens · slice ${k}`, 'sm');
+      });
+      // B: written ID chips under each slice
+      const by = 132;
+      ks.forEach((k, i) => {
+        const x = 8 + i * cw + cw * 0.12, w = cw * 0.76;
+        d += box(x, by, w, 26, 'n' + on(S === 1)) + `<text class="mono" x="${x + w / 2}" y="${by + 17}" text-anchor="middle">ID 1 [${k === 0 ? 'x1,y1,…' : '…'}]</text>`;
+      });
+      d += txt(8, by + 46, 'B · written identity: text tokens, also cached', 'sm', 'start');
+      d += txt(8, 96, 'A · the car\'s own tokens: keys and values at every layer', 'sm', 'start');
+      // C: links from later ID chips to earlier slices' car tokens
+      if (S >= 2) {
+        ks.forEach((k, i) => {
+          const fx = 8 + i * cw + cw / 2;
+          for (let j = 0; j <= i; j++) {
+            const tx = 8 + j * cw + cw / 2;
+            d += `<path class="arc${on(S === 2)}" d="M${fx} ${by - 2} C ${fx} ${by - 34} ${tx} ${92} ${tx} ${58}" marker-end="url(#ah)"/>`;
+          }
+        });
+        d += txt(W - 8, 200, 'C · attention: each "ID 1" reads the car in this and earlier slices', 'sm', 'end');
+      }
+      d += '</svg>';
+      // D: illustrative scatter of mid-layer vectors with a separating direction
+      let sc = '';
+      if (S >= 3) {
+        const sw = Math.min(c.W, 360), sh = 170;
+        sc = svgOpen(sw, sh, 'Illustrative scatter: token vectors of three objects in a middle layer, separable by a direction');
+        let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        const groups = [[0.28, 0.62, 'g1'], [0.58, 0.3, 'g2'], [0.78, 0.7, 'g3']];
+        groups.forEach(([gx, gy, cls]) => { for (let i = 0; i < 16; i++) { const x = (gx + (rnd() - 0.5) * 0.22) * sw, y = (gy + (rnd() - 0.5) * 0.3) * (sh - 30) + 6; sc += `<circle class="pt ${cls}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/>`; } });
+        sc += `<line class="probe" x1="${sw * 0.1}" y1="${sh - 34}" x2="${sw * 0.7}" y2="10"/>`;
+        sc += txt(8, sh - 8, 'D · a direction that separates IDs? (ILLUSTRATIVE)', 'sm', 'start') + '</svg>';
+      }
+      el.innerHTML = h + d + sc + `<p class="info"><span class="tag">NOT FIXED YET</span> These are hypotheses. The real-tensors page measures C on your own clip: attention from each generated token to every slice, per layer.</p>`;
+      const acc = css('--acc');
+      el.querySelectorAll('.tcv').forEach(cv => {
+        const k = +cv.dataset.k, t0 = sliceTime(p, k);
+        paintFrame(cv, p, t0, (g, s2) => {
+          Sc.tokenCells(car, t0, p.rw, p.rh, 28).forEach(([r, cc]) => { g.strokeStyle = acc; g.lineWidth = 2 / s2; g.strokeRect(cc * 28, r * 28, 28, 28); });
+        });
+      });
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+;
+/* app.js */
+/* App: state, chapters, steppers, math switch, Ask (Claude), dictation, read-aloud, saved questions. */
+{
+  'use strict';
+  const E = window.Engine, LAB = window.LAB, FIG = window.FIG, FH = window.FIGH;
+  const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  const esc = FH.esc, fmt = FH.fmt;
+  const RES = [[640, 360, '360p'], [854, 480, '480p'], [1280, 720, '720p'], [1920, 1080, '1080p']];
+  const st = { width: 640, height: 360, duration: 10, srcFps: 30, fps: 2, math: false,
+               question: 'Track the red car: give its ID and box in every frame.' };
+  let plan, plan3, V;
+  const ms = {}; // per-chapter { step, sel }
+  LAB.MODS.forEach(m => { ms[m.id] = { step: m.steps.length - 1, sel: {} }; });
+
+  function compute() {
+    const qn = FH.qTokens(st.question).length;
+    const o = { width: st.width, height: st.height, duration: st.duration, srcFps: st.srcFps, fps: st.fps, textBefore: 14, textAfter: qn + 5 };
+    plan = E.videoPlan(Object.assign({ model: 'q25' }, o));
+    plan3 = E.videoPlan(Object.assign({ model: 'q3' }, o));
+    const p = plan, cost = E.vitCost(p);
+    const perSec = E.videoPlan(Object.assign({ model: 'q25' }, o, { duration: st.duration + 1 })).kvBytes - p.kvBytes;
+    V = {
+      dur: st.duration, srcFps: st.srcFps, fps: st.fps, W: p.width, H: p.height, total: fmt(p.totalFrames), n: fmt(p.nframes),
+      sfps: p.sampleFps.toFixed(2), rw: p.rw, rh: p.rh, gT: p.gridT, gH: p.gridH, gW: p.gridW, lH: p.llmH, lW: p.llmW,
+      pSlice: fmt(p.gridH * p.gridW), patches: fmt(p.patches), tSlice: fmt(p.tokensPerSlice), vtok: fmt(p.videoTokens),
+      seq: fmt(p.seqLen), kv: E.fmtBytes(p.kvBytes), sps: p.secondPerGrid.toFixed(2), tlast: p.tPos[p.tPos.length - 1],
+      next: p.nextOfficial, nextTf: p.nextTf524, win: cost.windows, full: fmt(cost.fullPairs), wpairs: fmt(cost.windowPairs),
+      ratio: (cost.fullPairs / cost.windowPairs).toFixed(1), raw: FH.fmtBig(p.totalFrames * p.width * p.height * 3),
+      weights: (E.MODELS.q25.params.total * 2 / 2 ** 30).toFixed(1) + ' GiB', perSec: E.fmtBytes(Math.max(0, perSec)),
+      attnP: '9.44 million', mlpP: '67.6 million'
+    };
+  }
+  const fill = s => s.replace(/\{\{(\w+)\}\}/g, (_, k) => (V[k] != null ? esc(String(V[k])) : '?'));
+
+  /* ---------------- KaTeX */
+  const K = () => window.katex;
+  function tex(el, s, display) {
+    if (!K()) { el.textContent = s; el.classList.add('rawtex'); return; }
+    try { K().render(s, el, { displayMode: !!display, throwOnError: false, strict: false }); } catch (e) { el.textContent = s; }
+  }
+
+  /* ---------------- build chapters */
+  function buildNav() {
+    let h = '';
+    LAB.PARTS.forEach(pt => {
+      h += `<span class="pn">${pt.id} · ${esc(pt.name)}</span>`;
+      LAB.MODS.filter(m => m.part === pt.id).forEach(m => { h += `<a href="#m-${m.id}" data-nav="${m.id}">${m.num}</a>`; });
+    });
+    $('#chapnav').innerHTML = h;
+  }
+  function buildChapters() {
+    const root = $('#chapters');
+    let h = '', part = '';
+    LAB.MODS.forEach(m => {
+      if (m.part !== part) { part = m.part; const P = LAB.PARTS.find(x => x.id === part); h += `<div class="partband" id="part-${part}"><span>Part ${part}</span><b>${esc(P.name)}</b></div>`; }
+      h += `<section class="mod" id="m-${m.id}" data-id="${m.id}">
+        <header class="mh"><span class="num">${m.num}</span><h2>${esc(m.title)}</h2></header>
+        <p class="take">${esc(m.take)}</p>
+        <div class="mgrid">
+          <div class="figcol">
+            <div class="stepbar"><button class="build" data-build="${m.id}" aria-label="Build the diagram step by step">Build ▸</button>
+              <ol class="steps">${m.steps.map((s, i) => `<li><button data-step="${i}" data-mod="${m.id}"><span>${i + 1}</span> ${esc(s[0])}</button></li>`).join('')}</ol></div>
+            <p class="stepcap" aria-live="polite"></p>
+            <div class="figure" data-fig="${m.id}"></div>
+          </div>
+          <div class="textcol">
+            <div class="body"></div>
+            <div class="mathbox"${st.math ? '' : ' hidden'}>${m.math.map((mb, i) => `<div class="mb"><p class="mname">${esc(mb.name)}</p><div class="tex disp" data-tex="${esc(mb.tex)}"></div>
+              <dl class="where">${mb.where.map(w => `<div><dt>${w[0] ? `<span class="tex il" data-tex="${esc(w[0])}"></span>` : ''}</dt><dd>${/\\/.test(w[1]) ? `<span class="tex il" data-tex="${esc(w[1])}"></span>` : esc(w[1])}</dd></div>`).join('')}</dl>
+              <p class="exl">Worked example · your settings</p><div class="tex ex" data-ex="${m.id}:${i}"></div></div>`).join('')}</div>
+            <div class="acts"><button data-listen="${m.id}" hidden>Listen</button><button data-askabout="${m.id}" hidden>Ask about this chapter</button></div>
+            <p class="tags">${m.tags.map(t => `<span>${esc(t)}</span>`).join('')}</p>
+          </div>
+        </div></section>`;
+    });
+    root.innerHTML = h;
+  }
+  function renderText(m) {
+    const sec = $('#m-' + m.id);
+    $('.body', sec).innerHTML = fill(m.body);
+    const s = ms[m.id];
+    $('.stepcap', sec).innerHTML = `<b>${s.step + 1}/${m.steps.length} · ${esc(m.steps[s.step][0])}.</b> ${fill(m.steps[s.step][1])}`;
+    $$('[data-step]', sec).forEach(b => b.classList.toggle('on', +b.dataset.step === s.step));
+    if (st.math) renderMath(m);
+  }
+  function renderMath(m) {
+    const sec = $('#m-' + m.id);
+    $$('.tex[data-tex]', sec).forEach(el => { if (!el.dataset.done) { tex(el, el.dataset.tex, el.classList.contains('disp')); el.dataset.done = '1'; } });
+    m.math.forEach((mb, i) => { const el = $(`[data-ex="${m.id}:${i}"]`, sec); try { tex(el, mb.example(plan).replace(/(\d),(?=\d{3})/g, '$1{,}'), true); } catch (e) { el.textContent = ''; } });
+  }
+  function ctxFor(m, el) {
+    return { plan, plan3, st, V, step: ms[m.id].step, sel: ms[m.id].sel, W: Math.max(300, el.clientWidth || 600), go };
+  }
+  function renderFig(m) {
+    const el = $(`[data-fig="${m.id}"]`);
+    if (!el || !FIG[m.id]) return;
+    try { FIG[m.id].render(el, ctxFor(m, el)); }
+    catch (e) { el.innerHTML = `<p class="err">This figure failed to draw (${esc(e.message)}). The text still applies.</p>`; console.error(e); }
+  }
+  function renderAll() { compute(); renderHero(); renderReadout(); LAB.MODS.forEach(m => { renderText(m); renderFig(m); }); }
+  function go(id) { const el = $('#m-' + id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+
+  /* ---------------- hero */
+  let heroK = 0, heroTimer = null;
+  function renderHero() {
+    const p = plan; heroK = Math.min(heroK, p.gridT - 1);
+    const cv = $('#herocv');
+    FH.paintFrame(cv, p, FH.sliceTime(p, heroK), (g, sc) => {
+      FH.gridLines(g, p, 28, 'rgba(255,255,255,0.75)', 0.9, sc);
+    });
+    $('#herocap').textContent = `slice ${heroK + 1} of ${p.gridT} · ${p.sliceTimes[heroK].toFixed(1)} s · ${p.llmH}×${p.llmW} = ${fmt(p.tokensPerSlice)} tokens, each a 28×28 px square, 2 frames deep`;
+    $('#heroslice').max = p.gridT - 1; $('#heroslice').value = heroK;
+  }
+  function renderReadout() {
+    const p = plan;
+    $('#ro').innerHTML = [
+      ['frames kept', `${fmt(p.nframes)} of ${fmt(p.totalFrames)}`], ['each resized to', `${p.rw}×${p.rh}`], ['slices', `${p.gridT} × ${p.secondPerGrid.toFixed(2)} s`],
+      ['tokens per slice', fmt(p.tokensPerSlice)], ['video tokens', fmt(p.videoTokens)], ['KV cache', E.fmtBytes(p.kvBytes)]
+    ].map(r => `<div><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+    $('#mini').textContent = `${p.width}×${p.height} · ${st.duration} s · ${st.fps} fps → ${fmt(p.videoTokens)} video tokens · KV ${E.fmtBytes(p.kvBytes)}`;
+    $('#dur-v').textContent = st.duration + ' s';
+    $$('#res button').forEach(b => b.classList.toggle('on', +b.dataset.w === st.width));
+  }
+
+  /* ---------------- events */
+  let raf = 0;
+  function schedule() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderAll); }
+  function bind() {
+    $('#res').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.width = +b.dataset.w; st.height = +b.dataset.h; schedule(); });
+    $('#dur').addEventListener('input', e => { st.duration = +e.target.value; schedule(); });
+    $('#srcfps').addEventListener('change', e => { st.srcFps = +e.target.value; schedule(); });
+    $('#fps').addEventListener('change', e => { st.fps = +e.target.value; schedule(); });
+    $('#heroslice').addEventListener('input', e => { heroK = +e.target.value; stopHero(); renderHero(); });
+    $('#heroplay').addEventListener('click', () => { heroTimer ? stopHero() : startHero(); });
+    $('#mathsw').addEventListener('change', e => { st.math = e.target.checked; $$('.mathbox').forEach(x => { x.hidden = !st.math; }); if (st.math) LAB.MODS.forEach(renderMath); });
+    document.addEventListener('click', e => {
+      const t = e.target;
+      const sb = t.closest('[data-step]');
+      if (sb) { stopBuild(); setStep(sb.dataset.mod, +sb.dataset.step); return; }
+      const bb = t.closest('[data-build]'); if (bb) { build(bb.dataset.build); return; }
+      const ab = t.closest('[data-askabout]'); if (ab) { openAsk(ab.dataset.askabout); return; }
+      const lb = t.closest('[data-listen]'); if (lb) { listen(lb.dataset.listen, lb); return; }
+      const fg = t.closest('[data-fig]');
+      if (fg) {
+        const m = LAB.MODS.find(x => x.id === fg.dataset.fig), f = FIG[m.id];
+        if (f && f.click) { const c = ctxFor(m, fg); c.ev = e; if (f.click(t, c)) renderFig(m); }
+      }
+    });
+    document.addEventListener('input', e => {
+      const fg = e.target.closest('[data-fig]');
+      if (fg) { const m = LAB.MODS.find(x => x.id === fg.dataset.fig), f = FIG[m.id]; if (f && f.input && f.input(e.target, ctxFor(m, fg))) { renderFig(m); const el = $(`[data-fig="${m.id}"] input[type=range]`); if (el) el.focus(); } }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.target.closest('input,textarea,select')) return;
+      if (e.key === 'Enter' && e.target.closest('[data-go]')) go(e.target.closest('[data-go]').dataset.go);
+    });
+    const ro = new ResizeObserver(() => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { LAB.MODS.forEach(renderFig); renderHero(); }, 120); });
+    ro.observe($('#chapters'));
+    // active chapter in nav
+    const io = new IntersectionObserver(ents => { ents.forEach(en => { if (en.isIntersecting) { const id = en.target.dataset.id; $$('#chapnav a').forEach(a => a.classList.toggle('on', a.dataset.nav === id)); current = id; } }); }, { rootMargin: '-40% 0px -55% 0px' });
+    $$('.mod').forEach(s => io.observe(s));
+  }
+  let current = 'map';
+  function setStep(id, i) { const m = LAB.MODS.find(x => x.id === id); ms[id].step = i; renderText(m); renderFig(m); }
+  let buildT = null;
+  function build(id) {
+    stopBuild();
+    const m = LAB.MODS.find(x => x.id === id);
+    let i = 0; setStep(id, 0);
+    buildT = setInterval(() => { i++; if (i >= m.steps.length) { stopBuild(); return; } setStep(id, i); }, 1900);
+  }
+  function stopBuild() { if (buildT) { clearInterval(buildT); buildT = null; } }
+  function startHero() { $('#heroplay').textContent = 'Pause'; heroTimer = setInterval(() => { heroK = (heroK + 1) % plan.gridT; renderHero(); }, 700); }
+  function stopHero() { $('#heroplay').textContent = 'Play slices'; clearInterval(heroTimer); heroTimer = null; }
+
+  /* ---------------- capabilities: Ask (sample), dictation, read-aloud (tts), saved questions (db) */
+  let sample = null, dict = null, tts = null, db = null, uid = null;
+  const convo = []; // [{role, content}]
+  function primer(chId) {
+    const m = LAB.MODS.find(x => x.id === chId) || LAB.MODS[0];
+    const plain = s => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+    return `You are the tutor inside an interactive lab page about Qwen2.5-VL-3B (and how Qwen3-VL-4B differs). The learner is a final-year AI student building referring multi-object tracking on Qwen3-VL-4B and studying memory beyond the KV cache. He is a visual, intuition-first learner.
+Answer rules: intuition first, then precise detail. Be concise (under 220 words unless asked to go deeper). Every formula must be LaTeX between $...$ (inline) or $$...$$ (display) and must be named. Use the facts below; if something is not in them, say so plainly and label it as your general knowledge or as uncertain. Never invent numbers about Qwen models.
+FACTS (from the report arXiv 2502.13923, the released config, qwen-vl-utils 0.0.14, transformers 5.24.1, official QwenLM code):
+- Qwen2.5-VL-3B ViT: 32 blocks, width 1280, 16 heads x 80, SwiGLU 1280->3420->1280, RMSNorm, 2D RoPE (theta 1e4), patch 14, temporal patch 2 (two consecutive frames), window attention 112 px (8x8 patches) in all blocks except 7,15,23,31 (full). Attention never crosses temporal slices (cu_seqlens per slice). Patch embed: Conv3d 2x14x14, no bias, 1176 -> 1280.
+- Merger: RMSNorm each 1280 vector, concat 2x2 neighbours (5120), Linear 5120->5120, GELU, Linear 5120->2048. One token = 28x28 px x 2 frames.
+- Decoder: 36 layers, width 2048, 16 query heads, 2 KV heads (GQA), head 128, q/k/v bias, SwiGLU 2048->11008->2048, RMSNorm eps 1e-6, vocab 151,936, tied input/output embeddings. ~3.09B params decoder, ~0.67B vision+merger, ~3.75B total.
+- MRoPE: 64 rotary pairs per head, chunked [16 t, 24 h, 24 w] (t gets the fastest frequencies), rope_theta 1e6. Text: t=h=w. Video: h,w = merged-grid row/col + offset; t = floor(k * (2/sample_fps) * 2) + offset (t counts half-seconds). Official code: next text position = max(t,h,w of video block)+1; transformers 5.24.1 instead advances by max(h,w)/2.
+- Video preprocessing: ~2 fps (even frame count, 4..768 frames), frames resized to multiples of 28 with 128..768 tokens of pixels per frame and a total budget 0.9*128000*28^2*2/n; frame indices linspace(0, N-1, n).round().
+- KV cache: keys stored after MRoPE rotation; 2*36*2*128*2 bytes = 36,864 B per token in bf16.
+- Boxes: absolute pixel coordinates of the resized frame, JSON {"bbox_2d": [...], "label": ...}. Qwen tokenizer: numbers are single-digit tokens.
+- Qwen3-VL-4B: SigLIP2-Large ViT (24 layers, width 1024), patch 16 (32x32 px tokens), DeepStack (ViT layers 5,11,17 added after LLM layers 0,1,2), interleaved MRoPE [24,20,20], rope_theta 5e6, text timestamps "<3.0 seconds>" per slice, decoder 36 layers width 2560, 32 q heads / 8 KV heads -> 147,456 B per token, context 262,144.
+CURRENT SETTINGS: ${st.width}x${st.height}, ${st.duration}s at ${st.srcFps} fps, sampling ${st.fps} fps -> ${plan.nframes} frames (${plan.sampleFps.toFixed(2)} fps), resized ${plan.rw}x${plan.rh}, ${plan.gridT} slices, ${plan.llmH}x${plan.llmW}=${plan.tokensPerSlice} tokens per slice, ${plan.videoTokens} video tokens, sequence ${plan.seqLen}, KV ${E.fmtBytes(plan.kvBytes)}.
+CHAPTER ${m.num} "${m.title}": ${plain(fill(m.body))}`;
+  }
+  async function initCaps() {
+    const C = window.claude;
+    if (!C || !C.use) return;
+    try { sample = await C.use('sample'); } catch (e) { sample = null; }
+    $('#askbtn').hidden = !sample; $$('[data-askabout]').forEach(b => { b.hidden = !sample; });
+    if (!sample) $('#noask').hidden = false;
+    try { tts = await C.use('tts'); } catch (e) { tts = null; }
+    if (tts) $$('[data-listen]').forEach(b => { b.hidden = false; });
+    try { dict = await C.use('dictation'); } catch (e) { dict = null; }
+    $('#mic').hidden = !dict;
+    if (dict) {
+      dict.onPartial(({ text }) => { $('#q').dataset.partial = text; $('#q').placeholder = text || 'Ask anything about this chapter'; });
+      dict.onFinal(({ text }) => { const q = $('#q'); q.value = (q.value ? q.value + ' ' : '') + text; q.placeholder = 'Ask anything about this chapter'; });
+      dict.onState(({ state }) => { $('#mic').classList.toggle('on', state === 'listening'); $('#mic').textContent = state === 'listening' ? 'Stop' : 'Speak'; });
+    }
+    try {
+      db = await C.use('db'); const user = await C.use('user');
+      uid = user ? await user.id() : null;
+      if (db && uid) loadSaved();
+    } catch (e) { db = null; }
+  }
+  function savedCol() { return db.collection('data/users/' + uid); }
+  async function loadSaved() {
+    const box = $('#saved'), timer = setTimeout(() => { box.textContent = 'Saved questions are taking long to load.'; }, 10000);
+    try {
+      const snap = await savedCol().orderBy('at', 'desc').limit(30).get();
+      clearTimeout(timer);
+      const rows = (snap.docs || snap).map(d => (d.data ? d.data() : d));
+      box.innerHTML = rows.length ? rows.map(r => `<details><summary>${esc(String(r.chapter || ''))} · ${esc(String(r.q || '').slice(0, 90))}</summary><div class="ans rich" data-raw="${esc(String(r.a || ''))}"></div></details>`).join('') : '<p class="cap">No saved questions yet. Every question you ask is saved here.</p>';
+      $$('.ans.rich', box).forEach(el => rich(el, el.dataset.raw));
+    } catch (e) { clearTimeout(timer); box.innerHTML = '<p class="cap">Saved questions are unavailable right now.</p>'; }
+  }
+  async function saveQA(chapter, q, a) {
+    if (!db || !uid) return;
+    try { await savedCol().doc('q' + Date.now()).set({ chapter, q, a: a.slice(0, 8000), at: Date.now() }); } catch (e) { /* not saved */ }
+  }
+  let askCh = 'map', abort = null, convoCh = null;
+  function openAsk(ch) {
+    askCh = ch || current;
+    const m = LAB.MODS.find(x => x.id === askCh);
+    $('#askch').textContent = `${m.num} · ${m.title}`;
+    $('#askpanel').hidden = false; $('#askpanel').classList.add('open');
+    setTimeout(() => $('#q').focus(), 50);
+  }
+  function closeAsk() { $('#askpanel').classList.remove('open'); $('#askpanel').hidden = true; }
+  async function ask() {
+    const q = $('#q').value.trim();
+    const err = $('#askerr');
+    if (!q) { err.textContent = 'Type or speak a question first.'; return; }
+    err.textContent = '';
+    if (!sample) { err.textContent = 'Asking Claude is not available in this view.'; return; }
+    if (abort) abort.abort();
+    abort = new AbortController();
+    const first = convo.length === 0;
+    let content = q;
+    if (first) { content = primer(askCh) + '\n\nQUESTION: ' + q; convoCh = askCh; }
+    else if (askCh !== convoCh) { const m2 = LAB.MODS.find(x => x.id === askCh); content = `The learner moved to chapter ${m2.num} "${m2.title}": ${fill(m2.body).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()}\n\nQUESTION: ${q}`; convoCh = askCh; }
+    convo.push({ role: 'user', content });
+    const thread = $('#thread');
+    const qa = document.createElement('div'); qa.className = 'qa1';
+    qa.innerHTML = `<p class="uq"></p><div class="ans rich"><span class="cap">Thinking…</span></div><div class="ansact"><button class="lis" hidden>Listen</button></div>`;
+    $('.uq', qa).textContent = q;
+    thread.appendChild(qa); qa.scrollIntoView({ block: 'end' });
+    $('#q').value = '';
+    const ansEl = $('.ans', qa);
+    $('#send').disabled = true;
+    try {
+      const res = await sample(convo.slice(), { signal: abort.signal, cache: false, onText: ({ text }) => { ansEl.textContent = text; } });
+      const text = res.text || '';
+      convo.push({ role: 'assistant', content: text });
+      rich(ansEl, text);
+      if (tts) { const lb = $('.lis', qa); lb.hidden = false; lb.onclick = () => speak([plainMath(text)], lb); }
+      saveQA($('#askch').textContent, q, text);
+    } catch (e) {
+      convo.pop();
+      const code = e && e.code;
+      ansEl.innerHTML = '';
+      const p = document.createElement('p'); p.className = 'err';
+      p.textContent = code === 'not_granted' ? 'Claude access was not granted for this page.' : code === 'rate_limited' ? 'Too many questions at once. Wait a minute, then ask again.' : (e && e.name === 'AbortError') ? 'Stopped.' : 'That question could not be answered right now.';
+      ansEl.appendChild(p);
+      if (code === 'not_granted') { $('#askbtn').hidden = true; }
+    } finally { $('#send').disabled = false; }
+  }
+  /* minimal markdown + KaTeX: $$..$$, $..$, **bold**, `code`, paragraphs, - bullets. Text set as text, never markup. */
+  function rich(el, text) {
+    el.innerHTML = '';
+    const blocks = String(text).split(/\n{2,}/);
+    blocks.forEach(b => {
+      const lines = b.split('\n');
+      const isList = lines.every(l => /^\s*([-*]|\d+\.)\s+/.test(l) || !l.trim());
+      if (isList) { const ul = document.createElement('ul'); lines.filter(l => l.trim()).forEach(l => { const li = document.createElement('li'); inline(li, l.replace(/^\s*([-*]|\d+\.)\s+/, '')); ul.appendChild(li); }); el.appendChild(ul); }
+      else { const p = document.createElement('p'); inline(p, b); el.appendChild(p); }
+    });
+  }
+  function inline(el, s) {
+    const parts = s.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\*\*[^*]+\*\*|`[^`]+`)/g);
+    parts.forEach(pt => {
+      if (!pt) return;
+      if (pt.startsWith('$$')) { const d = document.createElement('div'); d.className = 'tex disp'; tex(d, pt.slice(2, -2), true); el.appendChild(d); }
+      else if (pt.startsWith('$') && pt.length > 2) { const sp = document.createElement('span'); tex(sp, pt.slice(1, -1), false); el.appendChild(sp); }
+      else if (pt.startsWith('**')) { const b = document.createElement('b'); b.textContent = pt.slice(2, -2); el.appendChild(b); }
+      else if (pt.startsWith('`')) { const c = document.createElement('code'); c.textContent = pt.slice(1, -1); el.appendChild(c); }
+      else el.appendChild(document.createTextNode(pt));
+    });
+  }
+  const plainMath = s => String(s).replace(/\$\$?([^$]+)\$\$?/g, ' (formula) ').replace(/[*`#]/g, '').slice(0, 1990);
+  async function speak(lines, btn) {
+    if (!tts) return;
+    try {
+      if (btn) btn.textContent = 'Stop';
+      if (btn && btn.dataset.playing === '1') { tts.stop(); return; }
+      if (btn) btn.dataset.playing = '1';
+      await tts.speak(lines.map(t => ({ text: t.slice(0, 1990) })));
+    } catch (e) { /* stopped or unavailable */ }
+    finally { if (btn) { btn.textContent = 'Listen'; btn.dataset.playing = '0'; } }
+  }
+  function listen(id, btn) {
+    const m = LAB.MODS.find(x => x.id === id);
+    const plain = s => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+    const paras = fill(m.body).split(/<\/p>/).map(plain).filter(Boolean);
+    speak([m.say].concat(paras), btn);
+  }
+  function bindAsk() {
+    $('#askbtn').addEventListener('click', () => openAsk(current));
+    $('#askclose').addEventListener('click', closeAsk);
+    $('#send').addEventListener('click', ask);
+    $('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } });
+    $('#q').addEventListener('input', () => { $('#askerr').textContent = ''; });
+    $('#newq').addEventListener('click', () => { convo.length = 0; $('#thread').innerHTML = ''; });
+    $('#mic').addEventListener('click', () => {
+      if (!dict) return;
+      if ($('#mic').classList.contains('on')) { dict.stop().catch(() => {}); return; }
+      dict.start().catch(e => { if (e && e.code === 'not_granted') $('#mic').hidden = true; });
+    });
+    $('#savedtgl').addEventListener('click', () => { const s = $('#saved'); s.hidden = !s.hidden; if (!s.hidden && db && uid) loadSaved(); });
+  }
+
+  /* ---------------- start */
+  function start() {
+    buildNav(); buildChapters(); compute(); bind(); bindAsk(); renderAll();
+    $('#dur').value = st.duration;
+    if (location.hash && location.hash.startsWith('#m-')) { const el = $(location.hash); if (el) setTimeout(() => el.scrollIntoView(), 60); }
+    initCaps();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) startHero();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+}
+</script>
+</body>
+</html>

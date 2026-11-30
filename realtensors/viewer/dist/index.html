@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen2.5-VL real tensors</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: a lab bench readout of one real run, exact and calm
+   IDEA   an oscilloscope printout: every panel is a measured trace, labelled with where it came from
+   PICTURE attention of each generated token over the video slices, layer by layer, over the real frames
+   COLOUR warm paper #F7F6F2, ink #15181D, accent #2456E0, pale yellow #FFF3C4 for memory
+   TYPE   Inter + JetBrains Mono for numbers
+   LAYOUT summary row, then one full-width band per measurement; phone stacks everything */
+:root{color-scheme:light dark;
+--bg:light-dark(#F7F6F2,#121417);--paper:light-dark(#FFFFFF,#1B1E23);--ink:light-dark(#15181D,#ECEDEF);
+--ink2:light-dark(#4A505A,#B9BEC6);--mute:light-dark(#7A808A,#8D939C);--line:light-dark(#C8CCD2,#3A3F47);
+--acc:light-dark(#2456E0,#7A9DFF);--accbg:light-dark(#E8EEFC,#1E2A4A);--mem:light-dark(#FFF3C4,#3B3318);--memink:light-dark(#6B5600,#F2D77A);
+--red:light-dark(#C62F25,#FF7A70);--tA:light-dark(#2456E0,#7A9DFF);--hA:light-dark(#0F7B6C,#4FD1BC);--wA:light-dark(#A8650A,#F0B35A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+code,.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em}
+button,select,input{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+a{color:var(--acc)}
+.top{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px max(16px,4vw)}
+.top b{font-weight:800}.top .src{font:600 12.5px 'JetBrains Mono',monospace;color:var(--ink2);flex:1}
+.pill{border:1.5px solid var(--ink);background:var(--paper);border-radius:8px;padding:6px 12px;font-weight:600;font-size:14px;min-height:38px;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+.pill.pri{background:var(--ink);color:var(--bg)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;letter-spacing:-.02em;font-weight:900;margin:28px 0 10px}
+h2{font-size:clamp(22px,2.6vw,30px);font-weight:900;letter-spacing:-.02em;margin:0;line-height:1.1}
+.num{font:600 16px 'JetBrains Mono',monospace;color:var(--mute);margin-right:10px}
+.band{padding:24px 0;border-bottom:1px solid var(--line)}
+.take{background:var(--paper);border:1.5px solid var(--line);border-left:5px solid var(--acc);border-radius:0 10px 10px 0;padding:10px 14px;font-weight:700;margin:12px 0 14px;max-width:900px}
+.lede{color:var(--ink2);max-width:70ch}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:26px;text-align:center;background:var(--paper);margin:18px 0}
+.drop.over{border-color:var(--acc);background:var(--accbg)}
+.steps{max-width:70ch;color:var(--ink2)}.steps li{margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}
+.card span{display:block;font-size:12.5px;color:var(--mute)}.card b{font:700 15px 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+.card.mem{background:var(--mem);border-color:var(--memink)}.card.mem b{color:var(--memink)}
+.ans{background:var(--paper);border:1.5px solid var(--ink);border-radius:10px;padding:10px 12px;font:500 13.5px 'JetBrains Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+td.mono{white-space:nowrap}
+.tag{font:600 11.5px 'JetBrains Mono',monospace;color:var(--ink2);border:1px solid var(--line);border-radius:5px;padding:2px 6px;background:var(--bg)}
+.ctl{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;margin:10px 0;font-size:14px}
+.ctl label{font-weight:600;color:var(--ink2)}
+.ctl input[type=range]{width:min(420px,100%);accent-color:var(--acc)}
+select{border:1.5px solid var(--line);border-radius:7px;background:var(--paper);padding:6px 8px;min-height:38px}
+.tokchip{font:600 14px 'JetBrains Mono',monospace;border:2px solid var(--acc);color:var(--acc);border-radius:6px;padding:2px 8px;white-space:pre}
+.fig{display:block;color:var(--ink2);overflow:visible}
+.fig text{font:13px Inter,sans-serif;fill:var(--ink2);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.fig .ax{stroke:var(--ink);stroke-width:1.2}.fig .gl{stroke:var(--line);stroke-width:.6}
+.fig .lt{stroke:var(--tA);fill:none;stroke-width:1.6}.fig .lh{stroke:var(--hA);fill:none;stroke-width:1.6}.fig .lw{stroke:var(--wA);fill:none;stroke-width:1.6}
+.fig .lv{stroke:var(--acc);fill:none;stroke-width:2}.fig .lx{stroke:var(--ink2);fill:none;stroke-width:2;stroke-dasharray:5 4}
+.fig .seg-text{fill:var(--paper);stroke:var(--ink2)}.fig .seg-video{fill:var(--mem);stroke:var(--memink)}
+.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.frames figure{margin:0;position:relative}.frames canvas{width:100%;display:block;border-radius:6px;border:1.5px solid var(--line);cursor:crosshair}
+.frames figcaption{font-size:12.5px;color:var(--ink2)}
+.frames figure.sel canvas{border-color:var(--acc)}
+.lens td:first-child{font:600 13px 'JetBrains Mono',monospace;color:var(--mute);width:3.5em}
+.lens .tk{display:inline-flex;gap:4px;align-items:center;margin:2px 8px 2px 0;font:500 13px 'JetBrains Mono',monospace;white-space:pre}
+.lens .tk i{display:inline-block;height:8px;background:var(--acc);border-radius:2px}
+.note{font-size:13px;color:var(--mute);margin:6px 0}
+.err{color:var(--red);font-weight:600}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink2)}.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.askbox{display:flex;flex-direction:column;gap:8px;max-width:760px}
+.askbox textarea{font:16px/1.45 Inter,sans-serif;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--paper);min-height:70px}
+.answer{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;white-space:pre-wrap}
+footer{padding:24px 0 60px;color:var(--ink2);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.frames{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="top"><b>Qwen2.5-VL real tensors</b><span class="src" id="src">no trace loaded</span>
+  <label class="pill pri" for="file">Load trace.json</label><input id="file" type="file" accept=".json,application/json" hidden>
+  <a class="pill" id="lablink" href="#" target="_blank" rel="noopener">Lab ↗</a></div>
+
+<main class="wrap">
+<section id="empty">
+  <h1>What your GPU actually computed</h1>
+  <p class="lede">This page reads the <code>trace.json</code> written by the <b>qwen25vl_real_tensors</b> notebook: one real run of Qwen2.5-VL-3B on one clip, with every tensor shape, the real token layout and MRoPE positions, the KV cache measured on the cache object, and the attention of every generated token over the video, layer by layer.</p>
+  <div class="drop" id="drop"><p><b>Drop trace.json here</b> or use <b>Load trace.json</b> at the top.</p><p class="note">The file stays in this browser; nothing is uploaded.</p>
+  <button class="pill" id="loadtest">Preview with the pipeline-test trace</button>
+  <p class="note">The test trace comes from a tiny random Qwen2.5-VL (4 layers, width 64) used to test the notebook. Its numbers show the layout only; nothing in it is Qwen behaviour.</p></div>
+  <ol class="steps">
+    <li>Run <code>qwen25vl_real_tensors.ipynb</code> on your machine (RTX 5070 Ti: the 3B model in bf16 needs about 7.5 GB). Leave <code>VIDEO_PATH = None</code> for a drawn test clip first.</li>
+    <li>Set <code>VIDEO_PATH</code> to your STORM or Refer-KITTI clip and <code>PROMPT</code> to your referring expression; run again.</li>
+    <li>Load the new <code>trace.json</code> here.</li>
+  </ol>
+</section>
+
+<div id="view" hidden>
+  <section class="band"><h2><span class="num">01</span>The run</h2>
+    <p class="take" id="take1"></p>
+    <div class="grid" id="cards"></div>
+    <div class="ans" id="answer"></div>
+    <p class="note" id="testnote" hidden><span class="tag">TEST TRACE</span> tiny random model, not Qwen: layout only.</p>
+  </section>
+
+  <section class="band"><h2><span class="num">02</span>Every tensor on the route</h2>
+    <p class="take">Shapes recorded by forward hooks during this run, in the order the data flowed.</p>
+    <div class="scroll"><table id="shapes"></table></div>
+  </section>
+
+  <section class="band"><h2><span class="num">03</span>Token layout and the positions the model used</h2>
+    <p class="take" id="take3"></p>
+    <div id="layout"></div>
+    <div class="legend"><span><i style="background:var(--tA)"></i>t</span><span><i style="background:var(--hA)"></i>h</span><span><i style="background:var(--wA)"></i>w</span></div>
+    <div id="poschart"></div>
+    <p class="note" id="posnote"></p>
+  </section>
+
+  <section class="band"><h2><span class="num">04</span>Where each generated token looked</h2>
+    <p class="take">Attention of the token being predicted, averaged over the 16 heads, summed per video slice. Rows are layers (1 at the bottom), columns are slices. The right three columns are text before the video, prompt text after it, and earlier generated tokens.</p>
+    <div class="ctl"><label for="stepr">Generated token</label><input id="stepr" type="range" min="0" max="0" step="1" value="0"><span class="tokchip" id="steptok"></span><span id="stepidx" class="mono"></span></div>
+    <div id="heat"></div>
+    <div class="ctl"><label for="maplayer">Per-token map at layer</label><select id="maplayer"></select><span class="note">bright = more attention from this token to that 28×28 px square (scaled per token)</span></div>
+    <div class="frames" id="attnframes"></div>
+  </section>
+
+  <section class="band"><h2><span class="num">05</span>Logit lens at the last prompt position</h2>
+    <p class="take">The last prompt position's vector after each layer, pushed through the final norm and the output head early: what the model would say if it stopped at that layer.</p>
+    <div class="scroll"><table class="lens" id="lens"></table></div>
+  </section>
+
+  <section class="band"><h2><span class="num">06</span>How big the vectors get</h2>
+    <p class="take">Mean length (L2 norm) of the residual stream per layer, for video tokens and text tokens, and per vision block.</p>
+    <div id="norms"></div><div id="vnorms"></div>
+  </section>
+
+  <section class="band"><h2><span class="num">07</span>Similarity explorer</h2>
+    <p class="take">Tap any square on any frame: every video token is coloured by how similar its hidden vector is to the one you tapped, at the chosen layer. Is the same object found again in later slices?</p>
+    <div class="ctl"><label for="simlayer">Layer</label><select id="simlayer"></select><span class="note" id="simnote">cosine similarity of 64-number random projections (approximates the true cosine)</span></div>
+    <div class="frames" id="simframes"></div>
+  </section>
+
+  <section class="band" id="askband" hidden><h2><span class="num">08</span>Ask about this run</h2>
+    <p class="take">Claude gets a summary of this trace (numbers, shapes, attention per slice, logit lens) together with your question.</p>
+    <div class="askbox"><label for="q" class="note">Your question</label><textarea id="q" placeholder="Which layers attend most to the first slice when the ID is written?"></textarea>
+      <p class="err" id="qerr"></p><div><button class="pill pri" id="ask">Ask</button></div><div class="answer" id="qa" hidden></div></div>
+  </section>
+  <footer>Every panel is measured from your run, except where it says otherwise. Model and code facts: the lab page and the notebook header.</footer>
+</div>
+</main>
+
+<script>
+{
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => n == null ? '—' : Math.round(n).toLocaleString('en-US');
+const fB = b => b == null ? '—' : b >= 2**30 ? (b/2**30).toFixed(2)+' GiB' : b >= 2**20 ? (b/2**20).toFixed(1)+' MiB' : (b/1024).toFixed(1)+' KiB';
+let T = null, isTest = false, step = 0, mapL = null, simL = null, simPick = null;
+const imgs = {};
+function u8(b64){const s=atob(b64),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a;}
+function i8(b64){const u=u8(b64);return new Int8Array(u.buffer);}
+function col(name){let p=$('#__p');if(!p){p=document.createElement('span');p.id='__p';p.hidden=true;document.body.appendChild(p);}p.style.color=`var(${name})`;return getComputedStyle(p).color;}
+
+function load(obj, test){
+  if(!obj || !obj.attn || !obj.kv || !obj.video){ $('#src').textContent='That file is not a trace from the notebook.'; return; }
+  T=obj; isTest=!!test; step=0; simPick=null;
+  $('#empty').hidden=true; $('#view').hidden=false;
+  $('#src').textContent=(test?'TEST trace · ':'')+(T.model||'')+' · '+(T.video.source||'')+' · '+(T.created||'');
+  try{ if(!test) localStorage.setItem('lastTraceName', T.video.source||''); }catch(e){}
+  Object.keys(imgs).forEach(k=>delete imgs[k]);
+  const fr=T.video.frames||[]; let pending=fr.length;
+  fr.forEach(f=>{const im=new Image();im.onload=()=>{if(--pending===0)renderFrames();};im.src=f.uri;imgs[f.slice]=im;});
+  render(); if(!fr.length) renderFrames();
+}
+function render(){
+  const v=T.video, k=T.kv, g=v.grid_thw||[0,0,0];
+  $('#testnote').hidden=!isTest;
+  $('#take1').textContent=`${fmt(T.prompt_len)} prompt tokens, ${fmt(v.video_tokens)} of them video (${g[0]} slices × ${fmt(v.tokens_per_slice)}). After the run the KV cache held ${fmt(k.tokens)} tokens: ${fB(k.bytes)}, ${fmt(k.per_token)} bytes per token.`;
+  const cards=[['model',T.model],['device',T.env.device+' · '+T.env.dtype],['versions','torch '+T.env.torch+' · transformers '+T.env.transformers],
+    ['video',(v.source||'')],['frames → slices',`${fmt(v.nframes)} → ${g[0]}`],['resized frame',(v.resized||[]).join(' × ')],['grid (t, h, w)',g.join(' × ')],
+    ['seconds per slice',v.second_per_grid_t!=null?(+v.second_per_grid_t).toFixed(3):'—'],['prompt / video tokens',`${fmt(T.prompt_len)} / ${fmt(v.video_tokens)}`],
+    ['generated tokens',fmt((T.generated||[]).length)],['prefill',T.timing.prefill_s!=null?T.timing.prefill_s.toFixed(3)+' s':'—'],
+    ['decode per token',T.timing.decode_s_mean!=null?(1000*T.timing.decode_s_mean).toFixed(1)+' ms':'—'],['peak GPU memory',T.memory.peak?fB(T.memory.peak):'—'],
+    ['KV key shape (one layer)',(k.key_shape||[]).join(' × ')]];
+  $('#cards').innerHTML=cards.map(c=>`<div class="card"><span>${esc(c[0])}</span><b>${esc(c[1])}</b></div>`).join('')+`<div class="card mem"><span>KV cache after the run</span><b>${esc(fB(k.bytes))} · ${esc(fmt(k.per_token))} B/token</b></div>`;
+  $('#answer').textContent='answer: '+(T.answer||'');
+  $('#shapes').innerHTML='<thead><tr><th>tensor</th><th>shape</th><th>dtype</th><th>note</th></tr></thead><tbody>'+T.shapes.map(s=>`<tr><td>${esc(s.name)}</td><td class="mono">${esc('['+s.shape.join(', ')+']')}</td><td class="mono">${esc(s.dtype)}</td><td>${esc(s.note||'')}</td></tr>`).join('')+'</tbody>';
+  renderLayout(); setupAttn(); renderLens(); renderNorms(); setupSim(); initAsk();
+}
+function svg(w,h,label,inner){return `<svg class="fig" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}" style="max-width:100%;height:auto">${inner}</svg>`;}
+function W(){return Math.min(1180, $('#view').clientWidth||900);}
+function renderLayout(){
+  const w=W(), n=T.prompt_len, segs=T.segments||[];
+  let s='';segs.forEach(g=>{const x=10+(w-20)*g.start/n, ww=Math.max(1,(w-20)*(g.end-g.start)/n);s+=`<rect class="seg-${g.kind==='video'?'video':'text'}" x="${x}" y="8" width="${ww}" height="22" rx="2"/>`;if(ww>70)s+=`<text x="${x+ww/2}" y="46" text-anchor="middle">${esc(g.kind)} ${fmt(g.end-g.start)}</text>`;});
+  $('#layout').innerHTML=svg(w,54,'Token layout of the prompt',s);
+  const P=T.positions; const v0=T.video.video_start, nv=T.video.video_tokens;
+  if(!P){$('#poschart').innerHTML='<p class="note">Positions were not captured in this run.</p>';return;}
+  const all=[...P.t,...P.h,...P.w], ymax=Math.max(...all,1), h=230, x0=46,x1=w-10,y0=10,y1=h-30;
+  const X=i=>x0+(x1-x0)*i/Math.max(1,n-1), Y=v=>y1-(y1-y0)*v/ymax;
+  const step=Math.max(1,Math.floor(n/1400));
+  const line=(arr,cls)=>{let d='';for(let i=0;i<n;i+=step)d+=(d?'L':'M')+X(i).toFixed(1)+' '+Y(arr[i]).toFixed(1);return `<path class="${cls}" d="${d}"/>`;};
+  let g=`<line class="ax" x1="${x0}" y1="${y1}" x2="${x1}" y2="${y1}"/><line class="ax" x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}"/>`;
+  [0,Math.round(ymax/2),ymax].forEach(v=>{g+=`<line class="gl" x1="${x0}" y1="${Y(v)}" x2="${x1}" y2="${Y(v)}"/><text x="${x0-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;});
+  g+=line(P.w,'lw')+line(P.h,'lh')+line(P.t,'lt');
+  g+=`<text x="${x0}" y="${h-8}">sequence index 0 … ${fmt(n-1)}</text>`;
+  $('#poschart').innerHTML=svg(w,h,'MRoPE t, h and w position of every prompt token',g);
+  const vmax=Math.max(...P.t.slice(v0,v0+nv),...P.h.slice(v0,v0+nv),...P.w.slice(v0,v0+nv));
+  const after=P.t[v0+nv];
+  $('#take3').textContent=`The video block (${fmt(nv)} tokens) used positions up to ${vmax}. The first token after it got position ${after}; the official Qwen rule (max + 1) would give ${vmax+1}.`;
+  $('#posnote').textContent=after===vmax+1?'Your transformers version follows the official rule.':`Your transformers version does not follow the official rule here (${after} vs ${vmax+1}); text after the video shares t values with the late slices.`;
+}
+function setupAttn(){
+  const st=T.attn.steps||[]; $('#stepr').max=Math.max(0,st.length-1); $('#stepr').value=0; step=0;
+  $('#maplayer').innerHTML=(T.attn.map_layers||[]).map(l=>`<option value="${l}">${l}</option>`).join('');
+  mapL=(T.attn.map_layers||[])[Math.floor((T.attn.map_layers||[]).length/2)]; $('#maplayer').value=mapL; renderAttn();
+}
+function renderAttn(){
+  const st=T.attn.steps||[]; if(!st.length){$('#heat').innerHTML='<p class="note">No attention was captured (the notebook falls back to plain SDPA if the tracing attention could not load).</p>';return;}
+  const s=st[step], L=T.attn.layers, S=T.attn.slices;
+  $('#steptok').textContent=JSON.stringify(s.token).slice(1,-1)||'∅'; $('#stepidx').textContent=`#${step+1} of ${st.length}`;
+  const w=W(), extra=3, cols=S+extra, x0=40, gap=8, cw=Math.max(4,(w-x0-10-gap)/cols), rh=Math.max(5,Math.min(14,300/L)), h=L*rh+42;
+  let mx=1e-9; s.slice_mass.forEach(r=>r.forEach(v=>{if(v>mx)mx=v;}));
+  const acc=col('--acc'); let g='';
+  for(let l=0;l<L;l++){const y=10+(L-1-l)*rh;
+    s.slice_mass[l].forEach((v,k)=>{g+=`<rect x="${x0+k*cw}" y="${y}" width="${cw-1}" height="${rh-1}" fill="${acc}" fill-opacity="${(0.04+0.96*v/mx).toFixed(3)}"><title>layer ${l+1}, slice ${k}: ${(v*100).toFixed(2)}%</title></rect>`;});
+    s.other_mass[l].forEach((v,k)=>{g+=`<rect x="${x0+S*cw+gap+k*cw}" y="${y}" width="${cw-1}" height="${rh-1}" fill="${col('--memink')}" fill-opacity="${(0.04+0.96*Math.min(1,v)).toFixed(3)}"><title>layer ${l+1}, ${['text before video','prompt after video','generated'][k]}: ${(v*100).toFixed(1)}%</title></rect>`;});
+    if(l===0||l===L-1||(l+1)%6===0)g+=`<text x="${x0-6}" y="${y+rh-1}" text-anchor="end">${l+1}</text>`;}
+  g+=`<text x="${x0}" y="${h-10}">slices 0 … ${S-1} (scaled to this token's maximum)</text><text x="${x0+S*cw+gap}" y="${h-10}">before · after · generated</text>`;
+  $('#heat').innerHTML=svg(w,h,'Attention mass per layer and slice for the selected generated token',g);
+  renderFrames();
+}
+function renderLens(){
+  const ls=T.logit_lens||[];
+  $('#lens').innerHTML='<tbody>'+ls.map(r=>`<tr><td>${r.layer}</td><td>${r.top.map(t=>`<span class="tk"><i style="width:${Math.max(2,Math.round(t[1]*60))}px"></i>${esc(JSON.stringify(t[0]).slice(1,-1))} ${(t[1]*100).toFixed(1)}%</span>`).join('')}</td></tr>`).join('')+'</tbody>';
+}
+function chart(id,series,label,xl){
+  const w=W(),h=200,x0=50,x1=w-12,y0=12,y1=h-30, n=Math.max(...series.map(s=>s.v.length)), ymax=Math.max(1e-9,...series.flatMap(s=>s.v));
+  const X=i=>x0+(x1-x0)*i/Math.max(1,n-1),Y=v=>y1-(y1-y0)*v/ymax;
+  let g=`<line class="ax" x1="${x0}" y1="${y1}" x2="${x1}" y2="${y1}"/><line class="ax" x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}"/>`;
+  [0,ymax/2,ymax].forEach(v=>{g+=`<text x="${x0-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(v<10?1:0)}</text>`;});
+  series.forEach(s=>{g+=`<path class="${s.cls}" d="${s.v.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('')}"/>`;const i=s.v.length-1;g+=`<text x="${X(i)-4}" y="${Y(s.v[i])-8}" text-anchor="end">${esc(s.name)}</text>`;});
+  g+=`<text x="${x0}" y="${h-8}">${esc(xl)}</text>`;
+  $(id).innerHTML=svg(w,h,label,g);
+}
+function renderNorms(){
+  chart('#norms',[{v:T.norms.video,cls:'lv',name:'video tokens'},{v:T.norms.text,cls:'lx',name:'text tokens'}],'Residual norm per decoder layer','decoder layer 1 … '+T.norms.video.length);
+  if((T.vision_norms||[]).length) chart('#vnorms',[{v:T.vision_norms,cls:'lv',name:'brick vectors'}],'Norm per vision block','vision block 0 … '+(T.vision_norms.length-1));
+}
+function setupSim(){
+  const ls=T.sim.layers||[]; $('#simlayer').innerHTML=ls.map((l,i)=>`<option value="${i}">${l}</option>`).join('');
+  simL=Math.floor(ls.length/2); $('#simlayer').value=simL; renderFrames();
+}
+function simVec(i){const d=T.sim.dim, a=simData[simL]; const v=new Float32Array(d); let n=0; for(let j=0;j<d;j++){v[j]=a[i*d+j];n+=v[j]*v[j];} n=Math.sqrt(n)||1; for(let j=0;j<d;j++)v[j]/=n; return v;}
+let simData={};
+function simScores(){
+  if(!simPick || !T.sim.data.length) return null;
+  if(!simData[simL]) simData[simL]=i8(T.sim.data[simL]);
+  const nv=T.video.video_tokens, d=T.sim.dim, q=simVec(simPick.j), out=new Float32Array(nv);
+  for(let i=0;i<nv;i++){const v=simVec(i);let c=0;for(let j=0;j<d;j++)c+=q[j]*v[j];out[i]=c;}
+  return out;
+}
+function renderFrames(){
+  if(!T) return;
+  const g=T.video.grid_thw; if(!g) return;
+  const lh=g[1]/2, lw=g[2]/2, per=lh*lw, fr=T.video.frames||[];
+  // attention maps
+  const mp=(T.attn.maps||{})[String(mapL)]||[], m=mp[step];
+  const att=m?u8(m.q):null;
+  $('#attnframes').innerHTML=fr.map(f=>`<figure><canvas data-k="${f.slice}" data-kind="attn"></canvas><figcaption>slice ${f.slice}${att?` · ${(sliceSum(att,f.slice,per)/255).toFixed(1)}`:''}</figcaption></figure>`).join('')||'<p class="note">No frames in this trace.</p>';
+  const sc=simScores();
+  $('#simframes').innerHTML=fr.map(f=>`<figure class="${simPick&&simPick.k===f.slice?'sel':''}"><canvas data-k="${f.slice}" data-kind="sim"></canvas><figcaption>slice ${f.slice}</figcaption></figure>`).join('');
+  $('#simnote').textContent=simPick?`tapped: slice ${simPick.k}, row ${simPick.r}, col ${simPick.c} · layer ${T.sim.layers[simL]} · 64-number random projections (approximate cosine)`:'tap a square on any frame below';
+  const acc=col('--acc');
+  $$('#attnframes canvas, #simframes canvas').forEach(cv=>{
+    const k=+cv.dataset.k, im=imgs[k]; if(!im||!im.complete) return;
+    const cw=cv.clientWidth||150, ch=Math.round(cw*im.height/im.width); cv.width=cw*2; cv.height=ch*2; cv.style.height=ch+'px';
+    const x=cv.getContext('2d'); x.drawImage(im,0,0,cv.width,cv.height);
+    const tw=cv.width/lw, th=cv.height/lh;
+    if(cv.dataset.kind==='attn' && att){ x.fillStyle='rgba(0,0,0,0.35)'; x.fillRect(0,0,cv.width,cv.height);
+      for(let i=0;i<per;i++){const v=att[k*per+i]/255; if(v<0.02)continue; x.fillStyle=`rgba(255,230,0,${Math.min(0.95,0.15+v).toFixed(3)})`; x.fillRect((i%lw)*tw,Math.floor(i/lw)*th,tw,th);} }
+    if(cv.dataset.kind==='sim'){
+      if(sc){ for(let i=0;i<per;i++){const v=sc[k*per+i]; const a=Math.max(0,(v-0.2)/0.8); x.fillStyle=`rgba(36,86,224,${(0.75*a).toFixed(3)})`; x.fillRect((i%lw)*tw,Math.floor(i/lw)*th,tw,th);} }
+      if(simPick&&simPick.k===k){x.strokeStyle=acc;x.lineWidth=4;x.strokeRect(simPick.c*tw,simPick.r*th,tw,th);}
+    }
+  });
+}
+function sliceSum(a,k,per){let s=0;for(let i=0;i<per;i++)s+=a[k*per+i];return s/per;}
+/* ---- events */
+$('#file').addEventListener('change',e=>{const f=e.target.files[0]; if(f) readFile(f);});
+function readFile(f){const r=new FileReader(); $('#src').textContent='reading '+f.name+' ('+(f.size/1e6).toFixed(1)+' MB)…'; r.onload=()=>{try{load(JSON.parse(r.result),false);}catch(err){$('#src').textContent='Could not read that file as JSON.';}}; r.readAsText(f);}
+const dz=$('#drop'); ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('over');}));
+dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0]; if(f) readFile(f);});
+document.addEventListener('dragover',e=>e.preventDefault()); document.addEventListener('drop',e=>{e.preventDefault(); const f=e.dataTransfer&&e.dataTransfer.files[0]; if(f) readFile(f);});
+$('#loadtest').addEventListener('click',async()=>{ $('#src').textContent='loading test trace…'; try{const r=await fetch('test_trace.json'); load(await r.json(),true);}catch(e){$('#src').textContent='The test trace is not available here.';}});
+$('#stepr').addEventListener('input',e=>{step=+e.target.value; renderAttn();});
+$('#maplayer').addEventListener('change',e=>{mapL=+e.target.value; renderFrames();});
+$('#simlayer').addEventListener('change',e=>{simL=+e.target.value; renderFrames();});
+$('#simframes').addEventListener('click',e=>{const cv=e.target.closest('canvas'); if(!cv) return; const g=T.video.grid_thw, lh=g[1]/2, lw=g[2]/2, r=cv.getBoundingClientRect();
+  const c=Math.floor((e.clientX-r.left)/r.width*lw), rr=Math.floor((e.clientY-r.top)/r.height*lh), k=+cv.dataset.k; simPick={k,r:rr,c,j:k*lh*lw+rr*lw+c}; renderFrames();});
+let rz; new ResizeObserver(()=>{clearTimeout(rz); rz=setTimeout(()=>{if(T){renderLayout();renderAttn();renderNorms();}},150);}).observe(document.body);
+/* ---- Ask (Claude) */
+let sample=null;
+async function initAsk(){ try{ const C=window.claude; sample=C&&C.use?await C.use('sample'):null; }catch(e){sample=null;} $('#askband').hidden=!sample; }
+function summary(){
+  const v=T.video, st=T.attn.steps||[];
+  const peaks=st.slice(0,24).map((s,i)=>{let best=[-1,-1,0];s.slice_mass.forEach((r,l)=>r.forEach((m,k)=>{if(m>best[2])best=[l+1,k,m];}));return `#${i+1} ${JSON.stringify(s.token)}: peak layer ${best[0]} slice ${best[1]} (${(best[2]*100).toFixed(1)}%), video total at last layer ${(s.slice_mass[s.slice_mass.length-1].reduce((a,b)=>a+b,0)*100).toFixed(1)}%`;}).join('\n');
+  return `Trace of one real run${isTest?' (TEST TRACE from a tiny random model, not Qwen)':''}: model ${T.model}; env ${JSON.stringify(T.env)}; video ${JSON.stringify({source:v.source,nframes:v.nframes,resized:v.resized,grid_thw:v.grid_thw,second_per_grid_t:v.second_per_grid_t,video_tokens:v.video_tokens,tokens_per_slice:v.tokens_per_slice})}; prompt_len ${T.prompt_len}; answer ${JSON.stringify(T.answer)}; kv ${JSON.stringify(T.kv)}; timing ${JSON.stringify(T.timing)}; memory ${JSON.stringify(T.memory)}.
+Shapes: ${T.shapes.map(s=>s.name+' '+JSON.stringify(s.shape)).join('; ')}.
+Logit lens (layer: top tokens): ${(T.logit_lens||[]).map(r=>r.layer+': '+r.top.slice(0,3).map(t=>JSON.stringify(t[0])+' '+(t[1]*100).toFixed(0)+'%').join(', ')).join(' | ')}.
+Attention peaks per generated token:\n${peaks}`;
+}
+$('#ask').addEventListener('click',async()=>{
+  const q=$('#q').value.trim(); if(!q){$('#qerr').textContent='Type a question first.';return;} $('#qerr').textContent='';
+  if(!sample) return; const out=$('#qa'); out.hidden=false; out.textContent='Thinking…'; $('#ask').disabled=true;
+  try{ const r=await sample(`You help a final-year AI student read a measured trace of Qwen2.5-VL-3B (36 layers, 16 query / 2 KV heads, head 128, MRoPE [16,24,24]). Use only the trace below for claims about this run, say plainly when it cannot answer, keep it under 220 words, and write any formula in LaTeX between $ signs with its name.\n\n${summary()}\n\nQUESTION: ${q}`,{cache:false,onText:({text})=>{out.textContent=text;}}); out.textContent=r.text||''; }
+  catch(e){ out.textContent=e&&e.code==='rate_limited'?'Too many questions at once. Try again in a minute.':e&&e.code==='not_granted'?'Claude access was not granted for this page.':'That question could not be answered right now.'; }
+  finally{ $('#ask').disabled=false; }
+});
+$('#q').addEventListener('input',()=>{$('#qerr').textContent='';});
+}
+</script>
+</body>
+</html>

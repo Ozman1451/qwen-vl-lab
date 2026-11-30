@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen2.5-VL model lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="topin">
+    <span class="brand">Qwen2.5-VL lab</span>
+    <span class="mini" id="mini"></span>
+    <span class="tright">
+      <label class="sw" for="mathsw"><input id="mathsw" type="checkbox"> Math</label>
+      <a class="pill" href="__REALTENSORS_URL__" target="_blank" rel="noopener">Real tensors ↗</a>
+    </span>
+  </div>
+  <nav class="chapnav" id="chapnav" aria-label="Chapters"></nav>
+</header>
+
+<section class="hero">
+  <div>
+    <h1>Qwen2.5-VL, from pixels to KV cache</h1>
+    <p class="lede">Thirteen chapters that follow one video through the model: how it is cut, encoded, merged, positioned, read by 36 decoder layers and kept in the KV cache. Every count, shape and size on this page is computed from the model's real preprocessing code and config for the video you set here; the few invented examples are tagged ILLUSTRATIVE.</p>
+    <div class="panel">
+      <h3>Your video</h3>
+      <div class="ctrl"><label>Resolution</label><div class="chips" id="res">
+        <button data-w="640" data-h="360">640×360</button><button data-w="854" data-h="480">854×480</button><button data-w="1280" data-h="720">1280×720</button><button data-w="1920" data-h="1080">1920×1080</button></div></div>
+      <div class="ctrl"><label for="dur">Duration</label><div class="rng"><input id="dur" type="range" min="2" max="120" step="1" value="10"><b id="dur-v" class="mono">10 s</b></div></div>
+      <div class="ctrl"><label for="srcfps">Source fps</label><div class="rng"><select id="srcfps"><option>24</option><option>25</option><option selected>30</option><option>60</option></select>
+        <label for="fps" style="margin-left:8px;font-weight:600;color:var(--ink2)">Sample fps</label><select id="fps"><option>0.5</option><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div></div>
+      <div class="ro" id="ro"></div>
+    </div>
+  </div>
+  <div class="heropic">
+    <canvas id="herocv" aria-label="The example clip as the model sees it: each square is one LLM token"></canvas>
+    <div class="herobar"><button class="pill" id="heroplay">Play slices</button><input id="heroslice" type="range" min="0" max="9" step="1" value="0" aria-label="Slice"></div>
+    <p class="cap" id="herocap"></p>
+    <p class="note">The street clip is drawn by this page, not real footage. Each chapter has a stepper (tap a step, or Build ▸), live figures, a Math switch at the top, and an Ask button. Tags under each chapter say where every claim comes from: FROM REPORT, FROM CONFIG, FROM CODE, COMPUTED, STANDARD, ILLUSTRATIVE or NOT FIXED YET.</p>
+  </div>
+</section>
+
+<main id="chapters"></main>
+
+<footer>
+  <h2>Sources</h2>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2502.13923">Qwen2.5-VL Technical Report</a> (arXiv 2502.13923): architecture, window attention, absolute-time MRoPE, coordinates, Table 1. Where Table 1 and the released config differ (LLM intermediate size 4,864 vs 11,008; ViT 3,456 vs 3,420; vocabulary 151,646 vs 151,936), this page uses the config, because the weights have those shapes.</li>
+    <li><a href="https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct">Qwen2.5-VL-3B-Instruct</a> config.json: every layer size and token id.</li>
+    <li><a href="https://pypi.org/project/qwen-vl-utils/">qwen-vl-utils 0.0.14</a>: frame sampling and resizing (the engine on this page reproduces it exactly).</li>
+    <li><a href="https://github.com/huggingface/transformers/tree/main/src/transformers/models/qwen2_5_vl">transformers 5.24.1 qwen2_5_vl</a> and <a href="https://github.com/QwenLM/Qwen2.5-VL/blob/main/qwen-vl-finetune/qwenvl/data/rope2d.py">QwenLM rope2d.py</a>: window index, merger, MRoPE positions, cache update after RoPE.</li>
+    <li><a href="https://arxiv.org/abs/2511.21631">Qwen3-VL Technical Report</a> (arXiv 2511.21631) and the Qwen3-VL-4B-Instruct config: chapter 12.</li>
+  </ul>
+</footer>
+
+<button class="pill pri askfab" id="askbtn" hidden>Ask</button>
+<p id="noask" hidden class="cap" style="position:fixed;right:16px;bottom:12px;margin:0">Ask is available when this page is opened in Claude.</p>
+<div class="askpanel" id="askpanel" hidden role="dialog" aria-label="Ask about this chapter">
+  <div class="askhead"><b>Ask</b><span id="askch"></span><button class="pill" id="newq" title="Start a new conversation">New</button><button class="pill" id="askclose" aria-label="Close">✕</button></div>
+  <div class="thread" id="thread" aria-live="polite"></div>
+  <div class="askfoot">
+    <label for="q" class="cap" style="margin:0">Your question (formulas come back typeset)</label>
+    <textarea id="q" placeholder="Ask anything about this chapter"></textarea>
+    <p class="askerr" id="askerr"></p>
+    <div class="askrow"><button class="pill pri" id="send">Ask</button><button class="pill" id="mic" hidden>Speak</button><button class="pill" id="savedtgl">Saved questions</button></div>
+  </div>
+  <div class="saved" id="saved" hidden></div>
+</div>
+
+<script src="vendor/katex/katex.min.js"></script>
+<script>/*JS*/</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+node_modules/
+__pycache__/
+*.pyc
+realtensors/test/nb_trace.json
+realtensors/test/test_trace_long.json
