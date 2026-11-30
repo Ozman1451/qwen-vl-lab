@@ -303,7 +303,7 @@ footer li{margin:4px 0}
     <span class="mini" id="mini"></span>
     <span class="tright">
       <label class="sw" for="mathsw"><input id="mathsw" type="checkbox"> Math</label>
-      <a class="pill" href="#" target="_blank" rel="noopener">Real tensors ↗</a>
+      <a class="pill" href="https://claude.ai/artifact/6xeW5ybx5cSFYgvjGAXvkd" target="_blank" rel="noopener">Real tensors ↗</a>
     </span>
   </div>
   <nav class="chapnav" id="chapnav" aria-label="Chapters"></nav>
@@ -312,7 +312,7 @@ footer li{margin:4px 0}
 <section class="hero">
   <div>
     <h1>Qwen2.5-VL, from pixels to KV cache</h1>
-    <p class="lede">Thirteen chapters that follow one video through the model: how it is cut, encoded, merged, positioned, read by 36 decoder layers and kept in the KV cache. Every number on this page is computed from the model's real preprocessing code and config for the video you set here.</p>
+    <p class="lede">Thirteen chapters that follow one video through the model: how it is cut, encoded, merged, positioned, read by 36 decoder layers and kept in the KV cache. Every count, shape and size on this page is computed from the model's real preprocessing code and config for the video you set here; the few invented examples are tagged ILLUSTRATIVE.</p>
     <div class="panel">
       <h3>Your video</h3>
       <div class="ctrl"><label>Resolution</label><div class="chips" id="res">
@@ -829,7 +829,7 @@ footer li{margin:4px 0}
 <p>Attention by itself has no sense of order: it compares vectors, not places. Positions are injected with <b>RoPE</b> (rotary position embedding): each query and key vector of 128 numbers is treated as 64 little 2D dials, and dial j is turned by an angle proportional to the token's position. When a query and a key are compared, only the <i>difference</i> of their angles survives, so attention can tell "how far apart" without being told where it is.</p>
 <p><b>Three axes.</b> Qwen2.5-VL's MRoPE (multimodal RoPE) splits the 64 dials into three groups: dials 0–15 turn with time t, dials 16–39 with height h, dials 40–63 with width w. For text, all three positions are equal, so it is ordinary 1D RoPE. For a video token in slice k, row r, column c: h and w are the row and column in the merged grid (plus an offset), and t is set by <b>absolute time</b>.</p>
 <p><b>Absolute time.</b> t advances by <code>2 × seconds-per-slice</code> for each slice, so one position unit is half a second: at 2 fps a slice is 1 s and t steps by 2; at 1 fps it steps by 4; at 4 fps by 1. Here each slice is {{sps}} s, so t goes 0, …, {{tlast}} (plus the offset). Change the fps above: the t numbers stay locked to the seconds ruler. The report's point is that the <i>gaps</i> between t values carry the tempo.</p>
-<p><b>Position budget.</b> The video block uses positions only up to max(t, h, w), not one per token. In the official training code, the next text token starts at that max + 1: here position {{next}}, after {{vtok}} video tokens. <b>Version warning:</b> transformers 5.24.1 rewrote this and advances by max(h, w)/2 only, giving {{nextTf}}. For long videos the two disagree. Keep this in mind for your cache-eviction work, because every cached key already has its rotation baked in.</p>
+<p><b>Position budget.</b> The video block uses positions only up to max(t, h, w), not one per token. In the official training code, the next text token starts at that max + 1: here position {{next}}, after {{vtok}} video tokens. <b>Version warning:</b> transformers 5.24.1 rewrote this and advances by max(h, w)/2 only, giving {{nextTf}}. For short clips the two agree; for long ones they don't. We ran 5.24.1 on a tiny Qwen2.5-VL with a 24-slice video: the first text token after the video got position 34, where the official rule gives 59, so the question's positions overlapped the late slices' t values. Keep this in mind for your cache-eviction work, because every cached key already has its rotation baked in.</p>
 <p>Notice which dials time gets: dials 0–15 are the <b>fastest-spinning</b> ones. Qwen3-VL later called this split "imbalanced" and interleaved the axes (chapter 12).</p>`,
     steps: [
       ['Text', 'Text tokens: t = h = w = their index. Plain 1D RoPE.'],
@@ -1812,31 +1812,31 @@ footer li{margin:4px 0}
       ks.forEach(k => { h += `<figure class="th"><canvas class="tcv" data-k="${k}"></canvas><figcaption>slice ${k} · ${Sc.tokenCells(car, sliceTime(p, k), p.rw, p.rh, 28).length} car tokens</figcaption></figure>`; });
       h += '</div>';
       const W = Math.min(c.W, 640), cw = (W - 16) / ks.length;
-      let d = svgOpen(W, 214, 'Candidate homes of identity: object tokens with their cached keys and values, written ID tokens, attention links between them');
+      let d = svgOpen(W, 230, 'Candidate homes of identity: object tokens with their cached keys and values, written ID tokens, attention links between them');
+      d += txt(8, 14, 'A · the car\'s own tokens: keys and values at every layer', 'sm', 'start');
       // A: KV stacks of the car tokens per slice
       ks.forEach((k, i) => {
         const x = 8 + i * cw + cw * 0.18, w = cw * 0.64;
-        for (let l = 0; l < 6; l++) d += `<rect class="${S === 0 ? 'kvh' : 'cell v'}" x="${x}" y="${8 + l * 8}" width="${w}" height="6" rx="1"/>`;
-        d += txt(x + w / 2, 70, `K,V of car tokens · slice ${k}`, 'sm');
+        d += txt(x + w / 2, 32, `slice ${k}`, 'sm');
+        for (let l = 0; l < 6; l++) d += `<rect class="${S === 0 ? 'kvh' : 'cell v'}" x="${x}" y="${40 + l * 8}" width="${w}" height="6" rx="1"/>`;
       });
       // B: written ID chips under each slice
-      const by = 132;
+      const by = 150;
       ks.forEach((k, i) => {
         const x = 8 + i * cw + cw * 0.12, w = cw * 0.76;
         d += box(x, by, w, 26, 'n' + on(S === 1)) + `<text class="mono" x="${x + w / 2}" y="${by + 17}" text-anchor="middle">ID 1 [${k === 0 ? 'x1,y1,…' : '…'}]</text>`;
       });
       d += txt(8, by + 46, 'B · written identity: text tokens, also cached', 'sm', 'start');
-      d += txt(8, 96, 'A · the car\'s own tokens: keys and values at every layer', 'sm', 'start');
       // C: links from later ID chips to earlier slices' car tokens
       if (S >= 2) {
         ks.forEach((k, i) => {
           const fx = 8 + i * cw + cw / 2;
           for (let j = 0; j <= i; j++) {
             const tx = 8 + j * cw + cw / 2;
-            d += `<path class="arc${on(S === 2)}" d="M${fx} ${by - 2} C ${fx} ${by - 34} ${tx} ${92} ${tx} ${58}" marker-end="url(#ah)"/>`;
+            d += `<path class="arc${on(S === 2)}" d="M${fx} ${by - 2} C ${fx} ${by - 30} ${tx} ${118} ${tx} ${90}" marker-end="url(#ah)"/>`;
           }
         });
-        d += txt(W - 8, 200, 'C · attention: each "ID 1" reads the car in this and earlier slices', 'sm', 'end');
+        d += txt(W - 8, 222, 'C · attention: each "ID 1" reads the car in this and earlier slices', 'sm', 'end');
       }
       d += '</svg>';
       // D: illustrative scatter of mid-layer vectors with a separating direction
@@ -1847,8 +1847,8 @@ footer li{margin:4px 0}
         let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
         const groups = [[0.28, 0.62, 'g1'], [0.58, 0.3, 'g2'], [0.78, 0.7, 'g3']];
         groups.forEach(([gx, gy, cls]) => { for (let i = 0; i < 16; i++) { const x = (gx + (rnd() - 0.5) * 0.22) * sw, y = (gy + (rnd() - 0.5) * 0.3) * (sh - 30) + 6; sc += `<circle class="pt ${cls}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/>`; } });
-        sc += `<line class="probe" x1="${sw * 0.1}" y1="${sh - 34}" x2="${sw * 0.7}" y2="10"/>`;
-        sc += txt(8, sh - 8, 'D · a direction that separates IDs? (ILLUSTRATIVE)', 'sm', 'start') + '</svg>';
+        sc += `<line class="probe" x1="${sw * 0.04}" y1="${(sh - 30) * 0.5 + 6}" x2="${sw * 0.96}" y2="${(sh - 30) * 0.44 + 6}"/>`;
+        sc += txt(8, sh - 8, 'D · a direction that separates one ID from the rest? (ILLUSTRATIVE)', 'sm', 'start') + '</svg>';
       }
       el.innerHTML = h + d + sc + `<p class="info"><span class="tag">NOT FIXED YET</span> These are hypotheses. The real-tensors page measures C on your own clip: attention from each generated token to every slice, per layer.</p>`;
       const acc = css('--acc');

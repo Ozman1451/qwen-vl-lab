@@ -91,7 +91,7 @@ footer{padding:24px 0 60px;color:var(--ink2);font-size:14px}
   <button class="pill" id="loadtest">Preview with the pipeline-test trace</button>
   <p class="note">The test trace comes from a tiny random Qwen2.5-VL (4 layers, width 64) used to test the notebook. Its numbers show the layout only; nothing in it is Qwen behaviour.</p></div>
   <ol class="steps">
-    <li>Run <code>qwen25vl_real_tensors.ipynb</code> (<a href="__REPO_URL__/blob/main/realtensors/notebook/qwen25vl_real_tensors.ipynb">in the qwen-vl-lab repo</a>) on your machine (RTX 5070 Ti: the 3B model in bf16 needs about 7.5 GB). Leave <code>VIDEO_PATH = None</code> for a drawn test clip first.</li>
+    <li>Get the notebook: <button class="pill" id="getkit" hidden>Download notebook kit (.zip)</button> <span id="kitnote">it is also attached in the chat where this page was made</span>. Run <code>qwen25vl_real_tensors.ipynb</code> on your machine (RTX 5070 Ti: the 3B model in bf16 needs about 7.5 GB). Leave <code>VIDEO_PATH = None</code> for a drawn test clip first.</li>
     <li>Set <code>VIDEO_PATH</code> to your STORM or Refer-KITTI clip and <code>PROMPT</code> to your referring expression; run again.</li>
     <li>Load the new <code>trace.json</code> here.</li>
   </ol>
@@ -151,6 +151,7 @@ footer{padding:24px 0 60px;color:var(--ink2);font-size:14px}
 </div>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 {
 'use strict';
@@ -321,6 +322,16 @@ $('#ask').addEventListener('click',async()=>{
   finally{ $('#ask').disabled=false; }
 });
 $('#q').addEventListener('input',()=>{$('#qerr').textContent='';});
+/* ---- notebook kit download */
+(async()=>{ let dl=null; try{ const C=window.claude; dl=C&&C.use?await C.use('downloads'):null; }catch(e){dl=null;}
+  if(!dl) return; const b=$('#getkit'); b.hidden=false;
+  b.addEventListener('click',async()=>{ try{
+      if(!window.JSZip) throw {code:'unavailable'};
+      const [nb,py,md]=await Promise.all(['kit/qwen25vl_real_tensors.json','kit/qwen25vl_tracer.txt','kit/README.md'].map(u=>fetch(u).then(r=>{if(!r.ok)throw {code:'unavailable'};return r.text();})));
+      const z=new JSZip(); z.file('qwen25vl_real_tensors.ipynb',nb); z.file('qwen25vl_tracer.py',py); z.file('README.md',md);
+      const blob=await z.generateAsync({type:'blob'});
+      await dl.save({filename:'qwen25vl_realtensors_kit.zip',data:blob}); $('#kitnote').textContent='saved'; }
+    catch(e){ $('#kitnote').textContent=e&&e.code==='declined'?'download cancelled':e&&e.code==='host_unavailable'?'this app cannot save files; open the page in a browser':'download unavailable here; use the copy attached in the chat'; } }); })();
 }
 </script>
 </body>

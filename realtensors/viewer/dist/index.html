@@ -40,7 +40,7 @@ h2{font-size:clamp(22px,2.6vw,30px);font-weight:900;letter-spacing:-.02em;margin
 .drop{border:2px dashed var(--line);border-radius:14px;padding:26px;text-align:center;background:var(--paper);margin:18px 0}
 .drop.over{border-color:var(--acc);background:var(--accbg)}
 .steps{max-width:70ch;color:var(--ink2)}.steps li{margin:6px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .card{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}
 .card span{display:block;font-size:12.5px;color:var(--mute)}.card b{font:700 15px 'JetBrains Mono',monospace;overflow-wrap:anywhere}
 .card.mem{background:var(--mem);border-color:var(--memink)}.card.mem b{color:var(--memink)}
@@ -81,7 +81,7 @@ footer{padding:24px 0 60px;color:var(--ink2);font-size:14px}
 <body>
 <div class="top"><b>Qwen2.5-VL real tensors</b><span class="src" id="src">no trace loaded</span>
   <label class="pill pri" for="file">Load trace.json</label><input id="file" type="file" accept=".json,application/json" hidden>
-  <a class="pill" id="lablink" href="#" target="_blank" rel="noopener">Lab ↗</a></div>
+  <a class="pill" id="lablink" href="https://claude.ai/artifact/8mKwTzQg3ztbzzFaPBJpYn" target="_blank" rel="noopener">Lab ↗</a></div>
 
 <main class="wrap">
 <section id="empty">
@@ -91,7 +91,7 @@ footer{padding:24px 0 60px;color:var(--ink2);font-size:14px}
   <button class="pill" id="loadtest">Preview with the pipeline-test trace</button>
   <p class="note">The test trace comes from a tiny random Qwen2.5-VL (4 layers, width 64) used to test the notebook. Its numbers show the layout only; nothing in it is Qwen behaviour.</p></div>
   <ol class="steps">
-    <li>Run <code>qwen25vl_real_tensors.ipynb</code> on your machine (RTX 5070 Ti: the 3B model in bf16 needs about 7.5 GB). Leave <code>VIDEO_PATH = None</code> for a drawn test clip first.</li>
+    <li>Get the notebook: <button class="pill" id="getkit" hidden>Download notebook kit (.zip)</button> <span id="kitnote">it is also attached in the chat where this page was made</span>. Run <code>qwen25vl_real_tensors.ipynb</code> on your machine (RTX 5070 Ti: the 3B model in bf16 needs about 7.5 GB). Leave <code>VIDEO_PATH = None</code> for a drawn test clip first.</li>
     <li>Set <code>VIDEO_PATH</code> to your STORM or Refer-KITTI clip and <code>PROMPT</code> to your referring expression; run again.</li>
     <li>Load the new <code>trace.json</code> here.</li>
   </ol>
@@ -138,7 +138,7 @@ footer{padding:24px 0 60px;color:var(--ink2);font-size:14px}
 
   <section class="band"><h2><span class="num">07</span>Similarity explorer</h2>
     <p class="take">Tap any square on any frame: every video token is coloured by how similar its hidden vector is to the one you tapped, at the chosen layer. Is the same object found again in later slices?</p>
-    <div class="ctl"><label for="simlayer">Layer</label><select id="simlayer"></select><span class="note" id="simnote">cosine similarity of 64-number random projections (approximates the true cosine)</span></div>
+    <div class="ctl"><label for="simlayer">Layer</label><select id="simlayer"></select><span class="note" id="simnote">tap a square on any frame below</span></div>
     <div class="frames" id="simframes"></div>
   </section>
 
@@ -151,6 +151,7 @@ footer{padding:24px 0 60px;color:var(--ink2);font-size:14px}
 </div>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 {
 'use strict';
@@ -272,7 +273,7 @@ function renderFrames(){
   $('#attnframes').innerHTML=fr.map(f=>`<figure><canvas data-k="${f.slice}" data-kind="attn"></canvas><figcaption>slice ${f.slice}${att?` · ${(sliceSum(att,f.slice,per)/255).toFixed(1)}`:''}</figcaption></figure>`).join('')||'<p class="note">No frames in this trace.</p>';
   const sc=simScores();
   $('#simframes').innerHTML=fr.map(f=>`<figure class="${simPick&&simPick.k===f.slice?'sel':''}"><canvas data-k="${f.slice}" data-kind="sim"></canvas><figcaption>slice ${f.slice}</figcaption></figure>`).join('');
-  $('#simnote').textContent=simPick?`tapped: slice ${simPick.k}, row ${simPick.r}, col ${simPick.c} · layer ${T.sim.layers[simL]} · 64-number random projections (approximate cosine)`:'tap a square on any frame below';
+  $('#simnote').textContent=simPick?`tapped: slice ${simPick.k}, row ${simPick.r}, col ${simPick.c} · layer ${T.sim.layers[simL]} · ${T.sim.dim}-number random projections (approximate cosine)`:'tap a square on any frame below';
   const acc=col('--acc');
   $$('#attnframes canvas, #simframes canvas').forEach(cv=>{
     const k=+cv.dataset.k, im=imgs[k]; if(!im||!im.complete) return;
@@ -321,6 +322,16 @@ $('#ask').addEventListener('click',async()=>{
   finally{ $('#ask').disabled=false; }
 });
 $('#q').addEventListener('input',()=>{$('#qerr').textContent='';});
+/* ---- notebook kit download */
+(async()=>{ let dl=null; try{ const C=window.claude; dl=C&&C.use?await C.use('downloads'):null; }catch(e){dl=null;}
+  if(!dl) return; const b=$('#getkit'); b.hidden=false;
+  b.addEventListener('click',async()=>{ try{
+      if(!window.JSZip) throw {code:'unavailable'};
+      const [nb,py,md]=await Promise.all(['kit/qwen25vl_real_tensors.json','kit/qwen25vl_tracer.txt','kit/README.md'].map(u=>fetch(u).then(r=>{if(!r.ok)throw {code:'unavailable'};return r.text();})));
+      const z=new JSZip(); z.file('qwen25vl_real_tensors.ipynb',nb); z.file('qwen25vl_tracer.py',py); z.file('README.md',md);
+      const blob=await z.generateAsync({type:'blob'});
+      await dl.save({filename:'qwen25vl_realtensors_kit.zip',data:blob}); $('#kitnote').textContent='saved'; }
+    catch(e){ $('#kitnote').textContent=e&&e.code==='declined'?'download cancelled':e&&e.code==='host_unavailable'?'this app cannot save files; open the page in a browser':'download unavailable here; use the copy attached in the chat'; } }); })();
 }
 </script>
 </body>

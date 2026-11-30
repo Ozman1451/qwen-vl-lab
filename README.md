@@ -1,5 +1,7 @@
 # qwen-vl-lab
 
+Live pages: [Qwen2.5-VL model lab](https://claude.ai/artifact/8mKwTzQg3ztbzzFaPBJpYn) · [Qwen2.5-VL real tensors](https://claude.ai/artifact/6xeW5ybx5cSFYgvjGAXvkd)
+
 An interactive lab for understanding **Qwen2.5-VL-3B** from first principles (and how **Qwen3-VL-4B** differs):
 how a video is sampled, cut into patches, encoded, merged, positioned with MRoPE, read by 36 decoder layers,
 and kept in the KV cache. Built for intuition first, with a math switch.

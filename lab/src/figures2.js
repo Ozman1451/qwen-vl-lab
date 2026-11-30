@@ -339,31 +339,31 @@
       ks.forEach(k => { h += `<figure class="th"><canvas class="tcv" data-k="${k}"></canvas><figcaption>slice ${k} · ${Sc.tokenCells(car, sliceTime(p, k), p.rw, p.rh, 28).length} car tokens</figcaption></figure>`; });
       h += '</div>';
       const W = Math.min(c.W, 640), cw = (W - 16) / ks.length;
-      let d = svgOpen(W, 214, 'Candidate homes of identity: object tokens with their cached keys and values, written ID tokens, attention links between them');
+      let d = svgOpen(W, 230, 'Candidate homes of identity: object tokens with their cached keys and values, written ID tokens, attention links between them');
+      d += txt(8, 14, 'A · the car\'s own tokens: keys and values at every layer', 'sm', 'start');
       // A: KV stacks of the car tokens per slice
       ks.forEach((k, i) => {
         const x = 8 + i * cw + cw * 0.18, w = cw * 0.64;
-        for (let l = 0; l < 6; l++) d += `<rect class="${S === 0 ? 'kvh' : 'cell v'}" x="${x}" y="${8 + l * 8}" width="${w}" height="6" rx="1"/>`;
-        d += txt(x + w / 2, 70, `K,V of car tokens · slice ${k}`, 'sm');
+        d += txt(x + w / 2, 32, `slice ${k}`, 'sm');
+        for (let l = 0; l < 6; l++) d += `<rect class="${S === 0 ? 'kvh' : 'cell v'}" x="${x}" y="${40 + l * 8}" width="${w}" height="6" rx="1"/>`;
       });
       // B: written ID chips under each slice
-      const by = 132;
+      const by = 150;
       ks.forEach((k, i) => {
         const x = 8 + i * cw + cw * 0.12, w = cw * 0.76;
         d += box(x, by, w, 26, 'n' + on(S === 1)) + `<text class="mono" x="${x + w / 2}" y="${by + 17}" text-anchor="middle">ID 1 [${k === 0 ? 'x1,y1,…' : '…'}]</text>`;
       });
       d += txt(8, by + 46, 'B · written identity: text tokens, also cached', 'sm', 'start');
-      d += txt(8, 96, 'A · the car\'s own tokens: keys and values at every layer', 'sm', 'start');
       // C: links from later ID chips to earlier slices' car tokens
       if (S >= 2) {
         ks.forEach((k, i) => {
           const fx = 8 + i * cw + cw / 2;
           for (let j = 0; j <= i; j++) {
             const tx = 8 + j * cw + cw / 2;
-            d += `<path class="arc${on(S === 2)}" d="M${fx} ${by - 2} C ${fx} ${by - 34} ${tx} ${92} ${tx} ${58}" marker-end="url(#ah)"/>`;
+            d += `<path class="arc${on(S === 2)}" d="M${fx} ${by - 2} C ${fx} ${by - 30} ${tx} ${118} ${tx} ${90}" marker-end="url(#ah)"/>`;
           }
         });
-        d += txt(W - 8, 200, 'C · attention: each "ID 1" reads the car in this and earlier slices', 'sm', 'end');
+        d += txt(W - 8, 222, 'C · attention: each "ID 1" reads the car in this and earlier slices', 'sm', 'end');
       }
       d += '</svg>';
       // D: illustrative scatter of mid-layer vectors with a separating direction
@@ -374,8 +374,8 @@
         let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
         const groups = [[0.28, 0.62, 'g1'], [0.58, 0.3, 'g2'], [0.78, 0.7, 'g3']];
         groups.forEach(([gx, gy, cls]) => { for (let i = 0; i < 16; i++) { const x = (gx + (rnd() - 0.5) * 0.22) * sw, y = (gy + (rnd() - 0.5) * 0.3) * (sh - 30) + 6; sc += `<circle class="pt ${cls}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/>`; } });
-        sc += `<line class="probe" x1="${sw * 0.1}" y1="${sh - 34}" x2="${sw * 0.7}" y2="10"/>`;
-        sc += txt(8, sh - 8, 'D · a direction that separates IDs? (ILLUSTRATIVE)', 'sm', 'start') + '</svg>';
+        sc += `<line class="probe" x1="${sw * 0.04}" y1="${(sh - 30) * 0.5 + 6}" x2="${sw * 0.96}" y2="${(sh - 30) * 0.44 + 6}"/>`;
+        sc += txt(8, sh - 8, 'D · a direction that separates one ID from the rest? (ILLUSTRATIVE)', 'sm', 'start') + '</svg>';
       }
       el.innerHTML = h + d + sc + `<p class="info"><span class="tag">NOT FIXED YET</span> These are hypotheses. The real-tensors page measures C on your own clip: attention from each generated token to every slice, per layer.</p>`;
       const acc = css('--acc');
