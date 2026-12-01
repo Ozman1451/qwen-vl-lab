@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen2.5-VL in 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: an engineer's 3D model of one network, exact and calm
+   IDEA   a machine laid out on a bench in the order data flows through it, with cut-away "look inside" views below
+   PICTURE the full Qwen2.5-VL route in 3D: frames, 32 vision blocks, merger, splice, 36 decoder layers with KV cache, output head
+   COLOUR warm paper #F7F6F2, ink edges #15181D, one accent #2456E0 for the selection and the data, pale yellow #FFF3C4 for memory
+   TYPE   Inter for names, JetBrains Mono for shapes and numbers
+   LAYOUT full-screen 3D stage, slim top bar with views and switches, info card bottom-left (bottom sheet on a phone) */
+:root{color-scheme:light dark;
+--bg:light-dark(#F7F6F2,#121417);--paper:light-dark(#FFFFFF,#1B1E23);--ink:light-dark(#15181D,#ECEDEF);--ink2:light-dark(#4A505A,#B9BEC6);
+--mute:light-dark(#7A808A,#8D939C);--line:light-dark(#C8CCD2,#3A3F47);--acc:light-dark(#2456E0,#7A9DFF);--accbg:light-dark(#E8EEFC,#1E2A4A);
+--mem:light-dark(#FFF3C4,#3B3318);--memink:light-dark(#6B5600,#F2D77A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.top{flex:none;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px max(12px,env(safe-area-inset-left,0px)) 8px max(12px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);background:var(--bg);z-index:3}
+.top h1{font-size:16px;font-weight:900;margin:0 6px 0 0;white-space:nowrap}
+.views{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1 1 300px}
+.views::-webkit-scrollbar{display:none}
+.views button,.sw button{flex:none;border:1.5px solid var(--line);background:var(--paper);border-radius:8px;padding:5px 10px;font-weight:600;font-size:13.5px;min-height:36px;white-space:nowrap}
+.views button.on,.sw button.on{border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+.sw{display:flex;gap:4px;margin-left:auto}
+#stage{position:relative;flex:1;min-height:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.hint{position:absolute;right:12px;top:10px;font-size:12.5px;color:var(--mute);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:3px 8px;border-radius:6px;pointer-events:none}
+.info{position:absolute;left:12px;bottom:12px;width:min(400px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--paper);border:1.5px solid var(--ink);border-radius:12px;padding:12px 14px}
+.info .kick{font:600 12px 'JetBrains Mono',monospace;color:var(--mute);margin:0}
+.info h2{margin:2px 0 6px;font-size:19px;font-weight:900;line-height:1.15;letter-spacing:-.01em}
+.info p{margin:0 0 8px;color:var(--ink2);font-size:14.5px}
+.info dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;margin:6px 0 8px;font-size:13.5px}
+.info dt{color:var(--mute)}.info dd{margin:0;font:600 13px 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+.info .tag{display:inline-block;font:600 11px 'JetBrains Mono',monospace;color:var(--ink2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;margin:2px 4px 0 0}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.acts button{border:1.5px solid var(--ink);background:var(--paper);border-radius:8px;padding:6px 11px;font-weight:700;font-size:13.5px;min-height:38px}
+.acts button.pri{background:var(--ink);color:var(--bg)}
+.mini{position:absolute;left:12px;bottom:12px;border:1.5px solid var(--ink);background:var(--paper);border-radius:10px;padding:7px 12px;font-weight:700}
+.legend{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--ink2);background:color-mix(in srgb,var(--bg) 85%,transparent);padding:6px 9px;border-radius:8px;pointer-events:none}
+.legend i{display:inline-block;width:11px;height:11px;border:1.5px solid var(--ink);border-radius:2px;margin-right:6px;vertical-align:-1px}
+@media (max-width:640px){
+  .top h1{font-size:15px}
+  .info{left:8px;right:8px;width:auto;bottom:8px;max-height:46%}
+  .legend{display:none}
+  .hint{top:6px;right:6px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Qwen2.5-VL in 3D</h1>
+  <nav class="views" id="views" aria-label="Views">
+    <button data-view="overview" class="on">Overview</button>
+    <button data-view="video">Video in</button>
+    <button data-view="vision">Vision encoder</button>
+    <button data-view="merger">Merger</button>
+    <button data-view="splice">Text + splice</button>
+    <button data-view="decoder">Decoder + KV</button>
+    <button data-view="output">Output</button>
+    <button data-view="inside">All insides</button>
+  </nav>
+  <div class="sw"><button id="flowbtn" aria-pressed="false">Data flow</button><button id="labbtn" class="on" aria-pressed="true">Labels</button></div>
+</header>
+<div id="stage">
+  <canvas id="cv" aria-label="3D model of Qwen2.5-VL-3B: drag to rotate, pinch or scroll to zoom, tap a block for details"></canvas>
+  <div class="hint" id="hint">drag to orbit · pinch / scroll to zoom · two fingers to pan · tap any block</div>
+  <div class="legend"><span><i style="background:#EEF2FB"></i>vision side</span><span><i style="background:#FFFFFF"></i>language side</span><span><i style="background:#FFF3C4"></i>memory (KV cache)</span><span><i style="background:#2456E0;border-color:#2456E0"></i>selected · data</span></div>
+  <aside class="info" id="info" aria-live="polite"></aside>
+  <button class="mini" id="showinfo" hidden>Show details</button>
+</div>
+<p id="nogl" hidden style="padding:20px">This page needs WebGL, which this browser has turned off.</p>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script>
+{
+'use strict';
+if (!window.THREE) { document.getElementById('nogl').hidden = false; }
+const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z);
+const $ = s => document.querySelector(s);
+const dark = (() => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; })();
+const P = dark
+  ? { bg: 0x121417, ink: 0xD9DCE1, ink2: 0x9AA0A8, paper: 0x22262C, vis: 0x1F2A3D, visFull: 0x2C3C5E, mem: 0x4A3F17, memEdge: 0xF2D77A, acc: 0x7A9DFF, tab: 0x2A2D33, data: 0x7A9DFF, kv: 0xF2D77A, text: '#ECEDEF', text2: '#B9BEC6', textAcc: '#9DB6FF' }
+  : { bg: 0xF7F6F2, ink: 0x15181D, ink2: 0x6A707A, paper: 0xFFFFFF, vis: 0xEEF2FB, visFull: 0xD3DDF4, mem: 0xFFF3C4, memEdge: 0x8A6E00, acc: 0x2456E0, tab: 0xF0EEE8, data: 0x2456E0, kv: 0xB08900, text: '#15181D', text2: '#4A505A', textAcc: '#2456E0' };
+
+/* ------------------------------------------------------------------ renderer */
+const cv = $('#cv');
+let renderer;
+try { renderer = new T.WebGLRenderer({ canvas: cv, antialias: true }); } catch (e) { document.getElementById('nogl').hidden = false; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const scene = new T.Scene(); scene.background = new T.Color(P.bg);
+const camera = new T.PerspectiveCamera(38, 1, 0.1, 600);
+const controls = new T.OrbitControls(camera, cv);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.screenSpacePanning = true;
+controls.maxDistance = 220; controls.minDistance = 2;
+controls.touches = { ONE: T.TOUCH.ROTATE, TWO: T.TOUCH.DOLLY_PAN };
+scene.add(new T.AmbientLight(0xffffff, dark ? 0.75 : 0.82));
+const sun = new T.DirectionalLight(0xffffff, dark ? 0.45 : 0.38); sun.position.set(30, 60, 40); scene.add(sun);
+const sun2 = new T.DirectionalLight(0xffffff, 0.18); sun2.position.set(-40, 20, -30); scene.add(sun2);
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+/* ------------------------------------------------------------------ helpers */
+const S = d => 0.45 + 1.05 * Math.log2(Math.max(d, 64) / 64) / 5;   // log-scaled box size from a tensor width
+const pick = [], comps = {}, labelsSmall = [], labelsShape = [];
+function box(w, h, d, fill, edge, opts) {
+  opts = opts || {};
+  const g = new T.Group();
+  const geo = new T.BoxGeometry(w, h, d);
+  const mat = new T.MeshLambertMaterial({ color: fill, transparent: !!opts.opacity, opacity: opts.opacity || 1 });
+  const m = new T.Mesh(geo, mat); g.add(m);
+  const em = new T.LineBasicMaterial({ color: edge == null ? P.ink : edge });
+  const e = new T.LineSegments(new T.EdgesGeometry(geo), em); g.add(e);
+  g.userData.mesh = m; g.userData.edgeMat = em; g.userData.baseEdge = em.color.getHex();
+  return g;
+}
+function put(obj, p) { obj.position.copy(p); scene.add(obj); return obj; }
+function reg(id, obj, info) {
+  comps[id] = Object.assign({ obj }, info);
+  obj.traverse(o => { if (o.isMesh) { o.userData.id = id; pick.push(o); } });
+  return obj;
+}
+const labelCache = new Map();
+function label(text, p, o) {
+  o = o || {};
+  const size = o.size || 0.55, mono = !!o.mono, weight = o.weight || 700, color = o.color || P.text;
+  const key = [text, mono, weight, color, o.bg || ''].join('|');
+  let tex = labelCache.get(key), w, h;
+  const fs = 72, lines = String(text).split('\n');
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  const font = `${weight} ${fs}px ${mono ? '"JetBrains Mono",ui-monospace,monospace' : 'Inter,system-ui,sans-serif'}`;
+  g.font = font;
+  w = Math.ceil(Math.max(...lines.map(l => g.measureText(l).width))) + 36; h = Math.ceil(lines.length * fs * 1.22) + 22;
+  if (!tex) {
+    c.width = w; c.height = h; g.font = font; g.textBaseline = 'top';
+    if (o.bg) { g.fillStyle = o.bg; roundRect(g, 2, 2, w - 4, h - 4, 18); g.fill(); }
+    g.fillStyle = color; g.textAlign = 'center';
+    lines.forEach((l, i) => g.fillText(l, w / 2, 11 + i * fs * 1.22));
+    tex = new T.CanvasTexture(c); tex.anisotropy = maxAniso; tex.minFilter = T.LinearMipmapLinearFilter;
+    tex.userData = { w, h };
+    labelCache.set(key, tex);
+  } else { w = tex.userData.w; h = tex.userData.h; }
+  const sm = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: !!o.depth, depthWrite: false });
+  const sp = new T.Sprite(sm);
+  sp.scale.set(size * w / fs, size * h / fs, 1);
+  sp.position.copy(p); sp.renderOrder = o.depth ? 1 : 10;
+  scene.add(sp);
+  if (o.small) labelsSmall.push(sp);
+  if (o.shape) labelsShape.push(sp);
+  return sp;
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function line(points, color, dashed) {
+  const geo = new T.BufferGeometry().setFromPoints(points);
+  const mat = dashed ? new T.LineDashedMaterial({ color, dashSize: 0.35, gapSize: 0.25 }) : new T.LineBasicMaterial({ color });
+  const l = new T.Line(geo, mat); if (dashed) l.computeLineDistances(); scene.add(l); return l;
+}
+const coneGeo = new T.ConeGeometry(0.11, 0.32, 14);
+function arrow(points, color, dashed) {
+  color = color == null ? P.ink2 : color;
+  line(points, color, dashed);
+  const a = points[points.length - 2], b = points[points.length - 1];
+  const dir = b.clone().sub(a).normalize();
+  const cone = new T.Mesh(coneGeo, new T.MeshBasicMaterial({ color }));
+  cone.position.copy(b).addScaledVector(dir, -0.16);
+  cone.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
+  scene.add(cone);
+}
+function curve(a, b, lift, n) { const mid = a.clone().add(b).multiplyScalar(0.5); mid.y += lift; const c = new T.QuadraticBezierCurve3(a, mid, b); return c.getPoints(n || 32); }
+function node(r, color, p) { const m = new T.Mesh(new T.SphereGeometry(r, 24, 16), new T.MeshLambertMaterial({ color })); m.position.copy(p); scene.add(m); return m; }
+function textureGrid(cols, rows, draw) { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * rows / cols); draw(c.getContext('2d'), c.width, c.height); const t = new T.CanvasTexture(c); t.anisotropy = maxAniso; return t; }
+function plane(w, h, tex, p, rotY) { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide })); m.position.copy(p); m.rotation.y = rotY || 0; scene.add(m); return m; }
+
+/* the example run every shape refers to (640x360, 10 s, 30 fps, 2 fps sampling; computed with the real qwen-vl-utils rules) */
+const EX = { frames: 300, kept: 20, rh: 364, rw: 644, slices: 10, gh: 26, gw: 46, patches: 11960, tokens: 2990, perSlice: 299, seq: 3025, text: 35, kvMiB: '106.3 MiB' };
+const fmt = n => n.toLocaleString('en-US');
+
+/* ------------------------------------------------------------------ the main line, in the order data flows */
+const Y0 = 0;
+// 1 video frames
+const frameTex = textureGrid(16, 9, (g, w, h) => {
+  g.fillStyle = '#BFD3DE'; g.fillRect(0, 0, w, h); g.fillStyle = '#5C6066'; g.fillRect(0, h * 0.5, w, h * 0.33);
+  g.fillStyle = '#CFCAC0'; g.fillRect(0, h * 0.42, w, h * 0.08); g.fillRect(0, h * 0.83, w, h * 0.17);
+  g.fillStyle = '#C62F25'; g.fillRect(w * 0.18, h * 0.66, w * 0.2, h * 0.12); g.fillStyle = '#2F5DA8'; g.fillRect(w * 0.6, h * 0.53, w * 0.18, h * 0.11);
+  g.fillStyle = '#E3A813'; g.fillRect(w * 0.68, h * 0.37, w * 0.2, h * 0.14);
+});
+const framesG = new T.Group();
+for (let i = 0; i < 10; i++) {
+  const m = new T.Mesh(new T.PlaneGeometry(2.4, 1.35), new T.MeshBasicMaterial({ map: frameTex, side: T.DoubleSide }));
+  m.position.set(i * 0.16, i * 0.05, -i * 0.12); m.rotation.y = Math.PI / 2 - 0.35; framesG.add(m);
+  const e = new T.LineSegments(new T.EdgesGeometry(new T.PlaneGeometry(2.4, 1.35)), new T.LineBasicMaterial({ color: P.ink })); e.position.copy(m.position); e.rotation.copy(m.rotation); framesG.add(e);
+}
+put(framesG, V(0.2, Y0, 0.6));
+reg('frames', framesG, { kick: 'INPUT', title: 'Video frames', text: 'The raw clip. Our example: 10 seconds at 30 fps, 640×360. The model never sees all of these frames.', dl: [['frames', '300 × 360 × 640 × 3'], ['numbers', '207,360,000']], tags: ['ILLUSTRATIVE example clip'] });
+label('Video\n300 frames', V(1.0, 2.1, 0), { size: 0.5 });
+
+// 2 sampler + resize
+const samp = put(box(0.9, 2.2, 2.2, P.vis), V(5, Y0, 0));
+reg('sampler', samp, { kick: 'PREPROCESS · qwen-vl-utils', title: 'Frame sampler + resize', text: 'Keeps about 2 frames per second (an even count, 4 to 768 frames), then resizes every frame to multiples of 28 px with a budget of 128 to 768 tokens\' worth of pixels per frame. No learned weights.', dl: [['in', '300 frames'], ['out', '20 × 3 × 364 × 644'], ['params', '0']], tags: ['FROM CODE qwen-vl-utils 0.0.14'] });
+label('Sampler\n+ resize', V(5, 1.75, 0), { size: 0.45 });
+
+// 3 patch embedding
+const pe = put(box(0.6, S(1280) * 2.2, S(1280) * 2.2, P.vis), V(8, Y0, 0));
+reg('patch', pe, { kick: 'VISION · patch_embed', title: 'Patch embedding (Conv3d 2×14×14)', text: 'Cuts each pair of frames into 2×14×14-pixel bricks (1,176 numbers each) and multiplies every brick by one learned 1,280×1,176 matrix. No bias. Bricks are ordered so each 2×2 group of neighbours sits together, ready for the merger.', dl: [['in', '11,960 × 1,176'], ['out', '11,960 × 1,280'], ['params', '1,505,280']], tags: ['FROM CONFIG', 'FROM CODE transformers 5.24.1'], inside: 'pm' });
+label('Patch embed\n2×14×14 → 1,280', V(8, 2.25, 0), { size: 0.42 });
+
+// 4 vision blocks x32
+const VX0 = 11, DX = 0.62, vitX = i => VX0 + i * DX;
+const FULL = [7, 15, 23, 31];
+for (let i = 0; i < 32; i++) {
+  const full = FULL.includes(i);
+  const b = put(box(0.32, S(1280) * 2.2, S(1280) * 2.2, full ? P.visFull : P.vis), V(vitX(i), Y0, 0));
+  reg('vit' + i, b, { kick: 'VISION · block ' + i + ' of 32', title: `Vision block ${i} · ${full ? 'full attention' : 'window attention'}`, text: `RMSNorm → attention (16 heads × 80, 2D RoPE) → add → RMSNorm → SwiGLU MLP 1,280 → 3,420 → 1,280 → add. ${full ? 'This is one of the 4 full-attention blocks (7, 15, 23, 31): every brick sees every brick of its slice.' : 'Attention stays inside 112×112 px windows (8×8 bricks).'} Never across slices.`, dl: [['in / out', '11,960 × 1,280'], ['attention', full ? 'whole slice (1,196 bricks)' : 'one 8×8 window (≤ 64 bricks)'], ['params', '19,702,200']], tags: ['FROM REPORT §2.1.1', 'FROM CONFIG'], inside: 'vm', vit: i });
+  label(String(i), V(vitX(i), -1.85, 0), { size: 0.28, mono: true, weight: 600, color: full ? P.textAcc : P.text2, small: true });
+}
+label('Vision encoder · 32 blocks\n(4 darker = full attention)', V(vitX(15.5), 2.75, 0), { size: 0.5 });
+
+// 5 merger
+const MX = 33;
+const mg = put(box(0.9, S(5120) * 1.7, S(5120) * 1.7, P.vis), V(MX, Y0, 0));
+reg('merger', mg, { kick: 'VISION → LANGUAGE · merger', title: 'Merger: 2×2 bricks → 1 token', text: 'RMSNorm on each 1,280-vector, concatenate the 4 neighbours (5,120), Linear 5,120 → 5,120, GELU, Linear 5,120 → 2,048. One token now covers 28×28 px × 2 frames.', dl: [['in', '11,960 × 1,280'], ['out', '2,990 × 2,048'], ['params', '36,708,608']], tags: ['FROM REPORT §2.1', 'FROM CODE PatchMerger'], inside: 'mm' });
+label('Merger\n4 → 1', V(MX, 2.2, 0), { size: 0.45 });
+
+// 6 text tokens + embedding table -> splice
+const SX = 37;
+const tchips = new T.Group();
+for (let i = 0; i < 9; i++) { const b = box(0.34, 0.34, 0.34, P.paper); b.position.set((i - 4) * 0.46, 0, 0); tchips.add(b); }
+put(tchips, V(SX, Y0, -12.5));
+reg('text', tchips, { kick: 'TEXT · tokenizer', title: 'Text tokens', text: 'The chat template around the video: system prompt, "<|im_start|>user", <|vision_start|>, one <|video_pad|>, <|vision_end|>, your question, "<|im_start|>assistant". The single <|video_pad|> is repeated once per video token before lookup.', dl: [['text ids', '≈ 35 (example prompt)'], ['special ids', 'video_pad 151656 · vision_start 151652']], tags: ['FROM CONFIG token ids', 'ILLUSTRATIVE prompt'] });
+label('Text tokens', V(SX, 0.85, -12.5), { size: 0.45 });
+const emb = put(box(S(2048) * 1.4, 0.5, S(151936) * 1.5, P.tab), V(SX, Y0, -7.6));
+reg('embed', emb, { kick: 'LANGUAGE · embed_tokens (weights)', title: 'Embedding table 151,936 × 2,048', text: 'A fixed learned matrix: token id k means "take row k". The same matrix is reused, transposed, as the output head at the very end (tied embeddings).', dl: [['shape', '151,936 × 2,048'], ['params', '311,164,928 (shared with LM head)']], tags: ['FROM CONFIG tie_word_embeddings'] });
+label('Embedding table\n151,936 × 2,048', V(SX, 0.95, -7.6), { size: 0.42 });
+const spl = put(box(0.9, S(2048) * 2.0, S(2048) * 2.0, P.paper), V(SX, Y0, 0));
+reg('splice', spl, { kick: 'LANGUAGE · input', title: 'Splice: one sequence of vectors', text: 'Text rows come from the table; the rows at <|video_pad|> positions are overwritten with the merger\'s vectors (masked scatter). From here on, the decoder treats video and text the same way.', dl: [['out', '3,025 × 2,048 (example)'], ['video rows', '2,990'], ['text rows', '35']], tags: ['FROM CODE transformers 5.24.1'] });
+label('Splice\nvideo + text', V(SX, 2.25, 0), { size: 0.45 });
+
+// 7 MRoPE positions
+const RX = 40;
+const rope = new T.Mesh(new T.TorusGeometry(0.75, 0.13, 16, 48), new T.MeshLambertMaterial({ color: P.paper }));
+rope.rotation.y = Math.PI / 2; put(rope, V(RX, Y0, 0));
+const ropeE = new T.Mesh(new T.TorusGeometry(0.75, 0.135, 8, 48), new T.MeshBasicMaterial({ color: P.ink, wireframe: true })); ropeE.rotation.y = Math.PI / 2; ropeE.position.set(RX, Y0, 0); scene.add(ropeE);
+reg('mrope', rope, { kick: 'LANGUAGE · position ids', title: 'MRoPE positions (t, h, w)', text: 'Every token gets three position numbers. Text: t = h = w. Video: h, w = row and column in the merged grid; t = 2 × seconds (absolute time). These ids decide how each layer rotates its queries and keys: dials 0–15 turn with t, 16–39 with h, 40–63 with w.', dl: [['position ids', '[3, 1, 3,025]'], ['rope_theta', '1,000,000'], ['sections', 't 16 · h 24 · w 24']], tags: ['FROM REPORT §2.1.3', 'FROM CONFIG'] });
+label('MRoPE\n(t, h, w)', V(RX, 1.55, 0), { size: 0.42 });
+
+// 8 decoder layers x36 + KV cache
+const DX0 = 43.5, decX = i => DX0 + i * DX;
+for (let i = 0; i < 36; i++) {
+  const b = put(box(0.32, S(2048) * 2.2, S(2048) * 2.2, P.paper), V(decX(i), Y0, 0));
+  reg('dec' + i, b, { kick: 'LANGUAGE · decoder layer ' + (i + 1) + ' of 36', title: `Decoder layer ${i + 1}`, text: 'RMSNorm → Q (16 heads × 128), K and V (2 heads × 128 each, grouped-query) → MRoPE on Q, K → causal attention → o_proj → add → RMSNorm → SwiGLU 2,048 → 11,008 → 2,048 → add. Its keys and values go to its own KV cache shelf (yellow).', dl: [['in / out', '3,025 × 2,048 (prefill), 1 × 2,048 (decode)'], ['params', '77,076,992'], ['attention / MLP', '9,439,744 / 67,633,152']], tags: ['FROM CONFIG', 'FROM CODE Qwen2_5_VLDecoderLayer'], inside: 'dm', dec: i });
+  const kv = put(box(0.3, S(2048) * 2.2, 0.7, P.mem, P.memEdge), V(decX(i), Y0, -2.75));
+  reg('kv' + i, kv, { kick: 'MEMORY · KV cache, layer ' + (i + 1), title: `KV cache shelf of layer ${i + 1}`, text: 'Keys (already rotated by MRoPE) and values of every token so far, for this layer only. Later tokens read the past only through these. Grows by one column per generated token.', dl: [['keys', '[1, 2, N, 128]'], ['values', '[1, 2, N, 128]'], ['per token, this layer', '1,024 bytes (bf16)'], ['all 36 layers, example', EX.kvMiB]], tags: ['FROM CODE cache.update after RoPE', 'COMPUTED'], inside: 'dm' });
+  if (i % 5 === 0 || i === 35) label(String(i + 1), V(decX(i), -2.0, 0), { size: 0.28, mono: true, weight: 600, color: P.text2, small: true });
+}
+label('Decoder · 36 layers', V(decX(17.5), 2.7, 0.6), { size: 0.55 });
+label('KV cache (yellow, behind) · 36,864 B per token', V(decX(17.5), 3.9, -3.4), { size: 0.38, color: dark ? '#F2D77A' : '#6B5600' });
+
+// 9 output
+const OX = DX0 + 36 * DX + 2.2;
+const fn = put(box(0.5, S(2048) * 1.6, S(2048) * 1.6, P.paper), V(OX, Y0, 0));
+reg('fnorm', fn, { kick: 'LANGUAGE · final norm', title: 'Final RMSNorm', text: 'Rescales the last position\'s 2,048-vector one last time before the output head.', dl: [['in', 'last position · 2,048'], ['params', '2,048']], tags: ['FROM CONFIG'], inside: 'om' });
+label('Final\nnorm', V(OX, 1.7, 0), { size: 0.42 });
+const lm = put(box(0.6, S(2048) * 1.4, S(151936) * 1.5, P.tab), V(OX + 3, Y0, 0));
+reg('lmhead', lm, { kick: 'LANGUAGE · lm_head (tied)', title: 'Output head = embedding table, transposed', text: 'The last vector is compared with all 151,936 rows of the same table used at the input (3B ties them), giving one score (logit) per vocabulary token.', dl: [['in', '2,048'], ['out', '151,936 logits'], ['params', 'shared with the input table']], tags: ['FROM CONFIG tie_word_embeddings'], inside: 'om' });
+label('LM head (tied)\n2,048 → 151,936', V(OX + 3, 1.75, 0), { size: 0.42 });
+const lgG = new T.Group();
+for (let i = 0; i < 14; i++) { const h = 0.25 + 1.6 * Math.exp(-((i - 3) ** 2) / 4); const b = box(0.32, h, 0.32, i === 3 ? P.acc : P.paper, P.ink); b.position.set(0, h / 2 - 0.9, (i - 6.5) * 0.4); lgG.add(b); }
+put(lgG, V(OX + 6, Y0, 0));
+reg('logits', lgG, { kick: 'OUTPUT', title: 'Logits → softmax → pick', text: 'One score per vocabulary token. Softmax turns scores into probabilities; greedy decoding takes the top one, sampling draws one. The heights here are illustrative.', dl: [['logits', '151,936'], ['pick', 'argmax or sample']], tags: ['ILLUSTRATIVE heights'], inside: 'om' });
+label('Logits\n→ pick', V(OX + 6, 1.65, 0), { size: 0.42 });
+const tok = put(box(0.55, 0.55, 0.55, P.acc, P.ink), V(OX + 8.6, Y0, 0));
+reg('token', tok, { kick: 'OUTPUT', title: 'Next token → appended → loop', text: 'The chosen token is appended to the sequence, embedded through the table, and runs through all 36 layers as one new position, adding one column to every KV shelf. Repeat until <|im_end|>. Box coordinates come out digit by digit in resized-frame pixels.', dl: [['per step', '1 token, 36 KiB of new KV'], ['stop', '<|im_end|> (151645)']], tags: ['FROM REPORT §2.1.2', 'STANDARD'] });
+label('Next token', V(OX + 8.6, 0.9, 0), { size: 0.42 });
+
+/* main arrows */
+const mainPts = [V(1.6, Y0, 0), V(4.55, Y0, 0)];
+arrow([V(1.6, Y0, 0), V(4.5, Y0, 0)]);
+arrow([V(5.45, Y0, 0), V(7.65, Y0, 0)]);
+arrow([V(8.3, Y0, 0), V(vitX(0) - 0.2, Y0, 0)]);
+line([V(vitX(0), Y0, 0), V(vitX(31), Y0, 0)], P.ink2);
+arrow([V(vitX(31) + 0.2, Y0, 0), V(MX - 0.5, Y0, 0)]);
+arrow([V(MX + 0.45, Y0, 0), V(SX - 0.5, Y0, 0)]);
+arrow([V(SX, Y0, -12.2), V(SX, Y0, -8.85)]);
+arrow([V(SX, Y0, -6.35), V(SX, Y0, -1.6)]);
+arrow([V(SX + 0.45, Y0, 0), V(RX - 0.9, Y0, 0)]);
+arrow([V(RX + 0.9, Y0, 0), V(decX(0) - 0.2, Y0, 0)]);
+line([V(decX(0), Y0, 0), V(decX(35), Y0, 0)], P.ink2);
+for (let i = 0; i < 36; i += 1) line([V(decX(i), Y0 + 0.6, -1.65), V(decX(i), Y0 + 0.6, -2.4)], P.memEdge);
+arrow([V(decX(35) + 0.2, Y0, 0), V(OX - 0.3, Y0, 0)]);
+arrow([V(OX + 0.25, Y0, 0), V(OX + 2.65, Y0, 0)]);
+arrow([V(OX + 3.3, Y0, 0), V(OX + 5.75, Y0, 0)]);
+arrow([V(OX + 6.25, Y0, 0), V(OX + 8.25, Y0, 0)]);
+const loopPts = [V(OX + 8.6, Y0 + 0.3, 0), V(OX + 8.6, 5.6, 0), V(SX, 5.6, 0), V(SX, 2.2, 0)];
+arrow(loopPts, P.acc, true);
+label('append and run again (one decode step)', V((OX + 8.6 + SX) / 2, 6.1, 0), { size: 0.38, color: P.textAcc });
+line(curve(V(OX + 3, 0.4, -2.2), V(SX + 0.6, 0.4, -7.6), 4, 40), P.ink2, true);
+label('same matrix (tied)', V((OX + 3 + SX) / 2, 3.1, -5.5), { size: 0.34, color: P.text2, small: true });
+
+/* tensor shapes on the arrows (shown with Data flow) */
+[[V(3.0, 0.45, 0), '300 → 20 frames'], [V(6.6, 0.45, 0), '20 × 364 × 644 × 3'], [V(9.6, 0.45, 0), '11,960 × 1,176 → 1,280'],
+ [V(vitX(16), -2.55, 0), '11,960 × 1,280 through every block'], [V(MX - 1.7, 0.45, 0), '11,960 × 1,280'], [V(MX + 2, 0.45, 0), '2,990 × 2,048'],
+ [V(SX + 0.8, 0.4, -10.4), '≈ 35 ids'], [V(SX + 0.9, 0.4, -4), '35 × 2,048'], [V(RX + 1.8, 0.45, 0), '3,025 × 2,048 + ids [3, 3,025]'],
+ [V(decX(17.5), -2.6, 0), 'prefill 3,025 × 2,048 · decode 1 × 2,048'], [V(decX(17.5), -1.2, -3.6), 'K, V: [1, 2, N, 128] per layer'],
+ [V(OX + 1.5, 0.45, 0), 'last position · 2,048'], [V(OX + 4.6, 0.45, 0), '151,936'], [V(OX + 7.4, 0.45, 0), '1 token id']]
+  .forEach(([p, t]) => label(t, p, { size: 0.3, mono: true, weight: 600, color: P.textAcc, shape: true }));
+
+/* ------------------------------------------------------------------ "look inside" cut-aways, below the line */
+const YM = -12;
+const micro = {};
+function header(text, p) { label(text, p, { size: 0.55 }); }
+function sub(id, obj, info) { return reg(id, obj, Object.assign({ kick: info.kick || 'INSIDE' }, info)); }
+
+/* --- patch embedding inside */
+(function () {
+  const bx = -7.5, M = (x, y, z) => V(bx + x, YM + y, z);
+  micro.pm = { span: 11, center: M(4.2, 0, 0), title: 'Inside the patch embedding' };
+  header('Inside: patch embedding', M(4.2, 3.4, 0));
+  const pixTex = textureGrid(14, 14, (g, w, h) => { const c = w / 14; for (let r = 0; r < 14; r++) for (let k = 0; k < 14; k++) { const red = r > 7 && k > 3 && k < 11; g.fillStyle = red ? `rgb(${190 + (r * 3) % 20},${40 + k},${35})` : `rgb(${92 + r},${96 + k},${102})`; g.fillRect(k * c, r * c, c, c); } g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 2; for (let i = 0; i <= 14; i++) { g.beginPath(); g.moveTo(i * c, 0); g.lineTo(i * c, h); g.stroke(); g.beginPath(); g.moveTo(0, i * c); g.lineTo(w, i * c); g.stroke(); } });
+  const brick = new T.Group();
+  [0, 0.45].forEach((dx, i) => { const m = new T.Mesh(new T.BoxGeometry(0.18, 2, 2), [new T.MeshLambertMaterial({ map: pixTex }), new T.MeshLambertMaterial({ map: pixTex }), new T.MeshLambertMaterial({ color: P.paper }), new T.MeshLambertMaterial({ color: P.paper }), new T.MeshLambertMaterial({ color: P.paper }), new T.MeshLambertMaterial({ color: P.paper })]); m.position.x = dx; brick.add(m); const e = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(0.18, 2, 2)), new T.LineBasicMaterial({ color: P.ink })); e.position.x = dx; brick.add(e); });
+  put(brick, M(0, 0, 0));
+  sub('pm_brick', brick, { title: 'One brick: 2 frames × 14 × 14 × 3', text: 'Two consecutive sampled frames, the same 14×14-pixel square in each, 3 colours: 1,176 numbers. This is the only place where the vision side mixes time.', dl: [['numbers', '2 × 3 × 14 × 14 = 1,176']], tags: ['FROM REPORT §2.1.1'] });
+  label('brick\n2 frames × 14×14', M(0.2, -1.6, 0), { size: 0.34, small: true });
+  const flat = put(box(0.25, 0.25, S(1176) * 1.8, P.vis), M(2.3, 0, 0));
+  sub('pm_flat', flat, { title: 'Unrolled: 1,176 numbers', text: 'The brick is flattened in the order (colour, time, row, column).', dl: [['shape', '1,176']], tags: ['FROM CODE'] });
+  label('1,176', M(2.3, 0.6, 0), { size: 0.34, mono: true, small: true });
+  const W = put(box(0.15, S(1280) * 1.6, S(1176) * 1.6, P.tab), M(4.3, 0, 0));
+  sub('pm_w', W, { title: 'W_pe: 1,280 × 1,176', text: 'The Conv3d kernel (2×14×14, stride equal to the kernel, no bias) is exactly one matrix multiply per brick.', dl: [['params', '1,505,280']], tags: ['FROM CONFIG'] });
+  label('W 1,280 × 1,176', M(4.3, 1.6, 0), { size: 0.34, mono: true, small: true });
+  const out = put(box(0.25, 0.25, S(1280) * 1.8, P.vis), M(6.3, 0, 0));
+  sub('pm_out', out, { title: 'Brick vector: 1,280 numbers', text: 'The brick\'s first description of itself. 2D RoPE later rotates its queries and keys by its row and column.', dl: [['shape', '1,280']], tags: ['FROM CONFIG'] });
+  label('1,280', M(6.3, 0.6, 0), { size: 0.34, mono: true, small: true });
+  const r2 = node(0.32, P.paper, M(8, 0, 0)); sub('pm_rope', r2, { title: '2D RoPE positions', text: 'Row and column of the brick; 20 frequencies for rows and 20 for columns per 80-number head, theta 10,000.', dl: [['axes', 'row, column']], tags: ['FROM CODE Qwen2_5_VLVisionRotaryEmbedding'] });
+  label('2D RoPE', M(8, 0.7, 0), { size: 0.34, small: true });
+  arrow([M(0.7, 0, 0), M(2.1, 0, 0)]); arrow([M(2.5, 0, 0), M(4.15, 0, 0)]); arrow([M(4.45, 0, 0), M(6.1, 0, 0)]); arrow([M(6.5, 0, 0), M(7.65, 0, 0)]);
+  micro.pm.paths = [[M(-0.4, 0, 0), M(8, 0, 0)]];
+  line([V(8, -1.6, 0), M(8.3, 3.0, 0)], P.ink2, true);
+})();
+
+/* --- vision block inside */
+let attnTex, attnMesh;
+function drawAttn(full) {
+  return textureGrid(46, 26, (g, w, h) => {
+    const cw = w / 46, ch = h / 26;
+    g.fillStyle = dark ? '#1B1E23' : '#FFFFFF'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = dark ? 'rgba(200,204,210,0.25)' : 'rgba(21,24,29,0.15)'; g.lineWidth = 1;
+    for (let i = 0; i <= 46; i++) { g.beginPath(); g.moveTo(i * cw, 0); g.lineTo(i * cw, h); g.stroke(); }
+    for (let i = 0; i <= 26; i++) { g.beginPath(); g.moveTo(0, i * ch); g.lineTo(w, i * ch); g.stroke(); }
+    g.strokeStyle = dark ? '#D9DCE1' : '#15181D'; g.lineWidth = 3;
+    for (let r = 0; r < 26; r += 8) for (let c = 0; c < 46; c += 8) g.strokeRect(c * cw, r * ch, Math.min(8, 46 - c) * cw, Math.min(8, 26 - r) * ch);
+    g.fillStyle = 'rgba(36,86,224,0.35)';
+    if (full) g.fillRect(0, 0, w, h); else g.fillRect(16 * cw, 8 * ch, 8 * cw, 8 * ch);
+    g.fillStyle = '#2456E0'; g.fillRect(19 * cw, 11 * ch, cw, ch);
+  });
+}
+(function () {
+  const bx = 9.6, M = (x, y, z) => V(bx + x, YM + y, z);
+  micro.vm = { span: 25, center: M(11, 0, 0), title: 'Inside one vision block' };
+  header('Inside: one vision block (all 32 have this shape)', M(11, 4.4, 0));
+  const busY = 2.7;
+  line([M(-0.6, busY, 0), M(22.6, busY, 0)], P.ink2);
+  label('residual stream · 11,960 × 1,280', M(4, busY + 0.45, 0), { size: 0.32, mono: true, small: true });
+  const it = (id, x, w, h, d, fill, z, title, text, dl, tags, lab) => { const b = put(box(w, h, d, fill), M(x, 0, z || 0)); sub(id, b, { kick: 'INSIDE · vision block', title, text, dl, tags }); if (lab) label(lab, M(x, h / 2 + 0.45, z || 0), { size: 0.32, small: true }); return b; };
+  it('vm_n1', 1.6, 0.3, S(1280) * 1.5, S(1280) * 1.5, P.vis, 0, 'RMSNorm', 'Rescales each brick vector by its root-mean-square, times a learned gain. eps 1e-6.', [['params', '1,280']], ['FROM REPORT §2.1.1'], 'RMSNorm');
+  it('vm_qkv', 3.6, 0.5, S(3840) * 1.5, S(3840) * 1.5, P.vis, 0, 'qkv: 1,280 → 3 × 1,280', 'One linear layer (with bias) makes queries, keys and values at once.', [['params', '4,919,040']], ['FROM CODE'], 'qkv  1,280 → 3,840');
+  ['Q', 'K', 'V'].forEach((n, i) => it('vm_' + n, 5.7, 0.4, S(1280) * 1.1, S(1280) * 1.1, P.vis, (i - 1) * 1.75, n + ': 16 heads × 80', `Split into 16 heads of 80 numbers. ${n === 'V' ? 'Values are not rotated.' : 'Rotated by 2D RoPE next.'}`, [['shape', '11,960 × 16 × 80']], ['FROM CONFIG'], null));
+  label('Q, K, V: 16 heads × 80 each', M(5.7, -1.35, 0), { size: 0.3, small: true });
+  const rp = it('vm_rope', 7.6, 0.12, 1.8, 3.2, P.visFull, -0.85, '2D RoPE', 'Queries and keys are rotated by angles from the brick\'s row and column, so a score depends on relative position.', [['theta', '10,000']], ['FROM CODE'], '2D RoPE');
+  attnTex = drawAttn(false);
+  attnMesh = plane(3.6, 3.6 * 26 / 46, attnTex, M(9.9, 0, 0), 0);
+  attnMesh.userData.id = 'vm_attn'; pick.push(attnMesh);
+  comps.vm_attn = { obj: attnMesh, kick: 'INSIDE · vision block', title: 'Window attention on one slice', text: 'The 26×46 bricks of one slice, cut into 8×8 windows (thick lines). In window blocks, the blue brick only attends inside its window; in blocks 7, 15, 23 and 31 it attends to the whole slice. Never to another slice.', dl: [['windows / slice', '24'], ['pairs: window vs full', '69,776 vs 1,430,416']], tags: ['FROM REPORT §2.1.1', 'FROM CODE get_vision_window_index'] };
+  label('attention (one slice, 8×8 windows)', M(9.9, 1.7, 0), { size: 0.32, small: true });
+  it('vm_proj', 12, 0.5, S(1280) * 1.5, S(1280) * 1.5, P.vis, 0, 'proj: 1,280 → 1,280', 'Concatenated heads projected back to the brick width.', [['params', '1,639,680']], ['FROM CODE'], 'proj');
+  const a1 = node(0.3, P.paper, M(13.3, busY, 0)); sub('vm_add1', a1, { title: 'Add (residual)', text: 'The attention result is added to the brick vector; nothing is overwritten.', dl: [], tags: ['STANDARD'] }); label('+', M(13.3, busY + 0.6, 0), { size: 0.5 });
+  it('vm_n2', 14.8, 0.3, S(1280) * 1.5, S(1280) * 1.5, P.vis, 0, 'RMSNorm', 'Second norm before the MLP.', [['params', '1,280']], ['FROM CODE'], 'RMSNorm');
+  it('vm_gate', 16.9, 0.5, S(3420) * 1.4, S(3420) * 1.4, P.vis, -1.35, 'gate: 1,280 → 3,420', 'SwiGLU gate (with bias).', [['params', '4,381,020']], ['FROM CONFIG'], 'gate 3,420');
+  it('vm_up', 16.9, 0.5, S(3420) * 1.4, S(3420) * 1.4, P.vis, 1.35, 'up: 1,280 → 3,420', 'SwiGLU up projection (with bias).', [['params', '4,381,020']], ['FROM CONFIG'], 'up 3,420');
+  const sg = node(0.32, P.paper, M(18.7, 0, 0)); sub('vm_silu', sg, { title: 'SiLU(gate) ⊙ up', text: 'Element-wise: the gate decides how much of each of the 3,420 features passes.', dl: [], tags: ['STANDARD'] }); label('SiLU ⊙', M(18.7, 0.7, 0), { size: 0.32, small: true });
+  it('vm_down', 20.4, 0.5, S(1280) * 1.5, S(1280) * 1.5, P.vis, 0, 'down: 3,420 → 1,280', 'Back to the brick width.', [['params', '4,378,880']], ['FROM CONFIG'], 'down');
+  const a2 = node(0.3, P.paper, M(21.6, busY, 0)); sub('vm_add2', a2, { title: 'Add (residual)', text: 'MLP result added; on to the next block.', dl: [], tags: ['STANDARD'] }); label('+', M(21.6, busY + 0.6, 0), { size: 0.5 });
+  const A = (a, b) => arrow([a, b]);
+  A(M(0.2, busY, 0), M(1.45, 0.4, 0)); A(M(1.75, 0, 0), M(3.3, 0, 0));
+  [-1.75, 0, 1.75].forEach(z => { A(M(3.9, 0, z * 0.3), M(5.45, 0, z)); });
+  A(M(5.95, 0, -1.75), M(7.5, 0, -1.75)); A(M(5.95, 0, 0), M(7.5, 0, 0)); A(M(5.95, 0, 1.75), M(9.85, 0, 1.2));
+  A(M(7.7, 0, -1.2), M(9.85, 0, -0.4)); A(M(9.95, 0, 0), M(11.7, 0, 0)); A(M(12.3, 0, 0), M(13.2, busY - 0.3, 0));
+  A(M(13.4, busY, 0), M(14.65, 0.4, 0)); A(M(14.95, 0, -0.4), M(16.6, 0, -1.35)); A(M(14.95, 0, 0.4), M(16.6, 0, 1.35));
+  A(M(17.2, 0, -1.35), M(18.45, 0, -0.2)); A(M(17.2, 0, 1.35), M(18.45, 0, 0.2)); A(M(19, 0, 0), M(20.1, 0, 0)); A(M(20.7, 0, 0), M(21.5, busY - 0.3, 0));
+  micro.vm.paths = [
+    [M(-0.6, busY, 0), M(22.6, busY, 0)],
+    [M(0.2, busY, 0), M(1.6, 0, 0), M(3.6, 0, 0), M(5.7, 0, -1.75), M(7.6, 0, -1.75), M(9.9, 0, 0), M(12, 0, 0), M(13.3, busY, 0)],
+    [M(3.6, 0, 0), M(5.7, 0, 0), M(7.6, 0, 0), M(9.9, 0, 0)],
+    [M(3.6, 0, 0), M(5.7, 0, 1.75), M(9.9, 0, 0)],
+    [M(13.3, busY, 0), M(14.8, 0, 0), M(16.9, 0, -1.35), M(18.7, 0, 0), M(20.4, 0, 0), M(21.6, busY, 0)],
+    [M(14.8, 0, 0), M(16.9, 0, 1.35), M(18.7, 0, 0)]];
+  line([V(vitX(15.5), -2.1, 0), M(11, 3.9, 0)], P.ink2, true);
+})();
+
+/* --- merger inside */
+(function () {
+  const bx = 33.3, M = (x, y, z) => V(bx + x, YM + y, z);
+  micro.mm = { span: 10, center: M(3.8, 0, 0), title: 'Inside the merger' };
+  header('Inside: merger', M(3.8, 3.4, 0));
+  for (let i = 0; i < 4; i++) { const b = put(box(0.22, 0.22, S(1280) * 1.5, P.vis), M(0, 1.05 - i * 0.7, 0)); sub('mm_in' + i, b, { title: 'Brick vector ' + (i + 1) + ' of a 2×2 group', text: 'Four neighbouring bricks (a 28×28-px square, 2 frames deep) sit next to each other in memory.', dl: [['shape', '1,280']], tags: ['FROM CODE patch ordering'] }); }
+  label('4 × 1,280', M(0, 1.65, 0), { size: 0.32, mono: true, small: true });
+  const n = put(box(0.25, 2.4, S(1280) * 1.5, P.vis), M(1.2, 0, 0)); sub('mm_norm', n, { title: 'RMSNorm (each vector)', text: 'ln_q normalises each 1,280-vector before concatenation.', dl: [['params', '1,280']], tags: ['FROM CODE'] }); label('RMSNorm', M(1.2, 1.6, 0), { size: 0.3, small: true });
+  const c = put(box(0.3, 0.3, S(5120) * 1.7, P.vis), M(2.6, 0, 0)); sub('mm_cat', c, { title: 'Concatenate: 5,120', text: 'The four vectors laid end to end.', dl: [['shape', '5,120']], tags: ['FROM CODE'] }); label('5,120', M(2.6, 0.6, 0), { size: 0.32, mono: true, small: true });
+  const l1 = put(box(0.45, S(5120) * 1.3, S(5120) * 1.3, P.vis), M(4.1, 0, 0)); sub('mm_l1', l1, { title: 'Linear 5,120 → 5,120', text: 'With bias.', dl: [['params', '26,219,520']], tags: ['FROM CODE'] });
+  const ge = node(0.28, P.paper, M(5.3, 0, 0)); sub('mm_gelu', ge, { title: 'GELU', text: 'Smooth non-linearity.', dl: [], tags: ['FROM CODE'] }); label('GELU', M(5.3, 0.6, 0), { size: 0.3, small: true });
+  const l2 = put(box(0.45, S(5120) * 1.3, S(2048) * 1.3, P.vis), M(6.5, 0, 0)); sub('mm_l2', l2, { title: 'Linear 5,120 → 2,048', text: 'With bias. Output width equals the decoder width.', dl: [['params', '10,487,808']], tags: ['FROM CODE'] });
+  const o = put(box(0.3, 0.3, S(2048) * 1.7, P.acc, P.ink), M(7.8, 0, 0)); sub('mm_tok', o, { title: 'One LLM token: 2,048', text: '28×28 px × 2 frames, now the same width as a word embedding.', dl: [['shape', '2,048']], tags: ['FROM CONFIG'] }); label('1 token', M(7.8, 0.6, 0), { size: 0.32, small: true });
+  label('Linear', M(4.1, 2.05, 0), { size: 0.3, small: true }); label('Linear', M(6.5, 1.65, 0), { size: 0.3, small: true });
+  for (let i = 0; i < 4; i++) arrow([M(0.15, 1.05 - i * 0.7, 0), M(1.05, 1.05 - i * 0.7, 0)]);
+  arrow([M(1.35, 0, 0), M(2.4, 0, 0)]); arrow([M(2.8, 0, 0), M(3.85, 0, 0)]); arrow([M(4.35, 0, 0), M(5.0, 0, 0)]); arrow([M(5.6, 0, 0), M(6.25, 0, 0)]); arrow([M(6.75, 0, 0), M(7.6, 0, 0)]);
+  micro.mm.paths = [[M(-0.4, 1.05, 0), M(1.2, 0, 0), M(2.6, 0, 0), M(4.1, 0, 0), M(5.3, 0, 0), M(6.5, 0, 0), M(7.8, 0, 0)], [M(-0.4, -1.05, 0), M(1.2, 0, 0)]];
+  line([V(MX, -1.9, 0), M(3.8, 2.9, 0)], P.ink2, true);
+})();
+
+/* --- decoder layer inside */
+(function () {
+  const bx = 42.4, M = (x, y, z) => V(bx + x, YM + y, z);
+  micro.dm = { span: 27, center: M(12, 0, 0), title: 'Inside one decoder layer' };
+  header('Inside: one decoder layer (all 36 have this shape)', M(12, 4.6, 0));
+  const busY = 2.8;
+  line([M(-0.6, busY, 0), M(24.8, busY, 0)], P.ink2);
+  label('residual stream · N × 2,048', M(4, busY + 0.45, 0), { size: 0.32, mono: true, small: true });
+  const it = (id, x, w, h, d, fill, z, title, text, dl, tags, lab, edge) => { const b = put(box(w, h, d, fill, edge), M(x, 0, z || 0)); sub(id, b, { kick: 'INSIDE · decoder layer', title, text, dl, tags }); if (lab) label(lab, M(x, h / 2 + 0.45, z || 0), { size: 0.32, small: true }); return b; };
+  it('dm_n1', 1.8, 0.3, S(2048) * 1.5, S(2048) * 1.5, P.paper, 0, 'RMSNorm (input_layernorm)', 'Rescaled copy of each token\'s 2,048-vector; eps 1e-6.', [['params', '2,048']], ['FROM CONFIG'], 'RMSNorm');
+  it('dm_q', 4.2, 0.5, S(2048) * 1.3, S(2048) * 1.3, P.paper, -1.7, 'q_proj: 2,048 → 16 × 128', 'Queries, with bias: "what am I looking for?" 16 heads.', [['params', '4,196,352']], ['FROM CONFIG'], null);
+  it('dm_k', 4.2, 0.5, S(256) * 1.3, S(256) * 1.3, P.paper, 0.55, 'k_proj: 2,048 → 2 × 128', 'Keys, with bias: "what do I contain?" Only 2 heads (grouped-query attention).', [['params', '524,544']], ['FROM CONFIG'], null);
+  it('dm_v', 4.2, 0.5, S(256) * 1.3, S(256) * 1.3, P.paper, 2.05, 'v_proj: 2,048 → 2 × 128', 'Values, with bias: "what do I hand over?" 2 heads.', [['params', '524,544']], ['FROM CONFIG'], null);
+  label('Q 16×128 (front) · K, V 2×128', M(4.2, 1.75, 0), { size: 0.3, small: true });
+  it('dm_rope', 6.3, 0.12, 1.9, 3.3, P.visFull, -0.6, 'MRoPE on Q and K', 'Each 128-number head is 64 dials; dials 0–15 turn by t, 16–39 by h, 40–63 by w. Values are not rotated.', [['theta', '1,000,000'], ['sections', '16 / 24 / 24']], ['FROM CONFIG', 'FROM REPORT §2.1.3'], 'MRoPE');
+  const cache = it('dm_cache', 6.6, 2.2, 0.8, 1.5, P.mem, 1.55, 'KV cache of this layer', 'K (after MRoPE) and V of every token so far are stored here; attention reads all of them. 1,024 bytes per token for this layer.', [['shape', 'K, V: [1, 2, N, 128]']], ['FROM CODE cache.update after RoPE'], null, P.memEdge);
+  cache.position.y = YM - 2.9;
+  label('KV cache (this layer)', M(6.6, -2.0, 1.55), { size: 0.32, color: dark ? '#F2D77A' : '#6B5600', small: true });
+  // heads
+  const hg = new T.Group();
+  for (let h = 0; h < 16; h++) { const b = box(0.55, 0.75, 0.13, P.paper); b.position.set(0, 0.2, -2.95 + h * 0.175); hg.add(b); }
+  for (let g = 0; g < 2; g++) { const b = box(0.55, 0.75, 0.3, P.mem, P.memEdge); b.position.set(0, 0.2, 0.55 + g * 0.85); hg.add(b); }
+  put(hg, M(8.5, 0, 0));
+  sub('dm_heads', hg, { title: 'Grouped-query attention: 16 query heads, 2 KV heads', text: 'Query heads 0–7 read KV head 0, heads 8–15 read KV head 1. That is why the cache keeps only 2 × 128 numbers per token per layer for keys.', dl: [['query heads', '16 × 128'], ['KV heads', '2 × 128']], tags: ['FROM CONFIG'] });
+  for (let h = 0; h < 16; h++) line([M(8.5, -0.2, -2.95 + h * 0.175), M(8.5, -0.55, h < 8 ? 0.55 : 1.4)], P.ink2);
+  label('16 q heads · 2 kv heads', M(8.5, 1.05, -0.8), { size: 0.3, small: true });
+  // causal attention matrix
+  const at = textureGrid(8, 8, (g, w, h) => { const c = w / 8; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { if (j > i) { g.fillStyle = dark ? '#3A3F47' : '#D8DBE0'; } else { const a = Math.exp(-0.6 * (i - j)) * (j === 0 ? 1 : 0.8); g.fillStyle = `rgba(36,86,224,${(0.15 + 0.85 * Math.min(1, a)).toFixed(2)})`; } g.fillRect(j * c + 2, i * c + 2, c - 4, c - 4); } });
+  const ap = plane(2.2, 2.2, at, M(10.9, 0, 0), 0); ap.userData.id = 'dm_attn'; pick.push(ap);
+  comps.dm_attn = { obj: ap, kick: 'INSIDE · decoder layer', title: 'Causal attention', text: 'Each row is a query, each column a key. Grey squares are the future (masked). Softmax(q·k / √128) gives weights; the output is the weighted sum of values. The colours are illustrative.', dl: [['per head', 'softmax(QKᵀ/√128 + mask)·V']], tags: ['STANDARD', 'ILLUSTRATIVE weights'] };
+  label('softmax(QKᵀ/√128 + causal mask)·V', M(10.9, 1.65, 0), { size: 0.3, small: true });
+  it('dm_o', 13.1, 0.5, S(2048) * 1.3, S(2048) * 1.3, P.paper, 0, 'o_proj: 2,048 → 2,048', 'Concatenated 16 heads projected back (no bias).', [['params', '4,194,304']], ['FROM CONFIG'], 'o_proj');
+  const a1 = node(0.3, P.paper, M(14.3, busY, 0)); sub('dm_add1', a1, { title: 'Add (residual)', text: 'Attention result added to the residual stream.', dl: [], tags: ['STANDARD'] }); label('+', M(14.3, busY + 0.6, 0), { size: 0.5 });
+  it('dm_n2', 15.9, 0.3, S(2048) * 1.5, S(2048) * 1.5, P.paper, 0, 'RMSNorm (post_attention_layernorm)', 'Second norm before the MLP.', [['params', '2,048']], ['FROM CONFIG'], 'RMSNorm');
+  it('dm_gate', 18.2, 0.5, S(11008) * 1.3, S(11008) * 1.3, P.paper, -1.45, 'gate_proj: 2,048 → 11,008', 'SwiGLU gate (no bias).', [['params', '22,544,384']], ['FROM CONFIG'], 'gate 11,008');
+  it('dm_up', 18.2, 0.5, S(11008) * 1.3, S(11008) * 1.3, P.paper, 1.45, 'up_proj: 2,048 → 11,008', 'SwiGLU up projection (no bias).', [['params', '22,544,384']], ['FROM CONFIG'], 'up 11,008');
+  const sg = node(0.32, P.paper, M(20.1, 0, 0)); sub('dm_silu', sg, { title: 'SiLU(gate) ⊙ up', text: 'Element-wise gating of 11,008 features, for this token only.', dl: [], tags: ['STANDARD'] }); label('SiLU ⊙', M(20.1, 0.7, 0), { size: 0.32, small: true });
+  it('dm_down', 21.9, 0.5, S(2048) * 1.3, S(2048) * 1.3, P.paper, 0, 'down_proj: 11,008 → 2,048', 'Back to model width (no bias).', [['params', '22,544,384']], ['FROM CONFIG'], 'down');
+  const a2 = node(0.3, P.paper, M(23.3, busY, 0)); sub('dm_add2', a2, { title: 'Add (residual)', text: 'MLP result added; the stream goes on to the next layer.', dl: [], tags: ['STANDARD'] }); label('+', M(23.3, busY + 0.6, 0), { size: 0.5 });
+  const A = (a, b, c) => arrow([a, b], c);
+  A(M(0.2, busY, 0), M(1.65, 0.4, 0)); A(M(1.95, 0, -0.5), M(3.9, 0, -1.7)); A(M(1.95, 0, 0), M(3.9, 0, 0.55)); A(M(1.95, 0, 0.5), M(3.9, 0, 2.05));
+  A(M(4.45, 0, -1.7), M(6.2, 0, -1.7)); A(M(4.45, 0, 0.55), M(6.2, 0, 0.55)); A(M(6.4, 0, 0.55), M(6.4, -2.45, 1.2), P.memEdge); A(M(4.45, 0, 2.05), M(5.6, -2.45, 1.8), P.memEdge);
+  A(M(7.7, -2.6, 1.55), M(8.2, -0.3, 1.0), P.memEdge); A(M(6.4, 0, -1.7), M(8.2, 0, -1.7));
+  A(M(8.8, 0, 0), M(10.8, 0, 0)); A(M(11, 0, 0), M(12.8, 0, 0)); A(M(13.4, 0, 0), M(14.2, busY - 0.3, 0));
+  A(M(14.4, busY, 0), M(15.75, 0.4, 0)); A(M(16.05, 0, -0.4), M(17.9, 0, -1.45)); A(M(16.05, 0, 0.4), M(17.9, 0, 1.45));
+  A(M(18.5, 0, -1.45), M(19.85, 0, -0.2)); A(M(18.5, 0, 1.45), M(19.85, 0, 0.2)); A(M(20.4, 0, 0), M(21.6, 0, 0)); A(M(22.2, 0, 0), M(23.2, busY - 0.3, 0));
+  micro.dm.paths = [
+    [M(-0.6, busY, 0), M(24.8, busY, 0)],
+    [M(0.2, busY, 0), M(1.8, 0, 0), M(4.2, 0, -1.7), M(6.3, 0, -1.7), M(8.5, 0, -1.7), M(10.9, 0, 0), M(13.1, 0, 0), M(14.3, busY, 0)],
+    [M(1.8, 0, 0), M(4.2, 0, 0.55), M(6.3, 0, 0.55), M(6.6, -2.9, 1.55), M(8.5, 0, 1.0), M(10.9, 0, 0)],
+    [M(1.8, 0, 0), M(4.2, 0, 2.05), M(6.6, -2.9, 1.55)],
+    [M(14.3, busY, 0), M(15.9, 0, 0), M(18.2, 0, -1.45), M(20.1, 0, 0), M(21.9, 0, 0), M(23.3, busY, 0)],
+    [M(15.9, 0, 0), M(18.2, 0, 1.45), M(20.1, 0, 0)]];
+  line([V(decX(17.5), -2.2, 0), M(12, 4.1, 0)], P.ink2, true);
+})();
+
+/* --- output inside */
+(function () {
+  const bx = OX - 0.4, M = (x, y, z) => V(bx + x, YM + y, z);
+  micro.om = { span: 12, center: M(5, 0, 0), title: 'Inside the output head' };
+  header('Inside: from the last vector to a token', M(5, 4, 0));
+  const v = put(box(0.25, 0.25, S(2048) * 1.6, P.paper), M(0, 0, 0)); sub('om_vec', v, { title: 'Last position, after layer 36', text: 'Only this one 2,048-vector decides the next token.', dl: [['shape', '2,048']], tags: ['STANDARD'] }); label('last vector', M(0, 0.6, 0), { size: 0.3, small: true });
+  const n = put(box(0.3, S(2048) * 1.4, S(2048) * 1.4, P.paper), M(1.5, 0, 0)); sub('om_norm', n, { title: 'Final RMSNorm', text: 'model.norm, 2,048 gains.', dl: [], tags: ['FROM CONFIG'] }); label('norm', M(1.5, 1.5, 0), { size: 0.3, small: true });
+  const E = put(box(0.2, S(2048) * 1.3, S(151936) * 1.9, P.tab), M(3.4, 0, 0)); sub('om_E', E, { title: 'Eᵀ: 2,048 → 151,936', text: 'The input embedding table, used backwards: a dot product with every row.', dl: [['params', 'tied (311,164,928)']], tags: ['FROM CONFIG'] }); label('Eᵀ (tied)', M(3.4, 1.4, 0), { size: 0.3, small: true });
+  const lg = new T.Group();
+  for (let i = 0; i < 20; i++) { const h = 0.15 + 1.7 * Math.exp(-((i - 6) ** 2) / 5) + 0.25 * ((i * 37) % 7) / 7; const b = box(0.2, h, 0.2, i === 6 ? P.acc : P.paper); b.position.set(0, h / 2 - 1, (i - 9.5) * 0.27); lg.add(b); }
+  put(lg, M(5.5, 0, 0)); sub('om_logits', lg, { title: '151,936 logits (a slice shown)', text: 'One score per vocabulary token. Heights illustrative.', dl: [], tags: ['ILLUSTRATIVE'] }); label('logits', M(5.5, 1.3, 0), { size: 0.3, small: true });
+  const sm = node(0.3, P.paper, M(7.4, 0, 0)); sub('om_soft', sm, { title: 'Softmax → pick', text: 'Probabilities; greedy takes the top, sampling draws.', dl: [], tags: ['STANDARD'] }); label('softmax', M(7.4, 0.7, 0), { size: 0.3, small: true });
+  const tk = put(box(0.5, 0.5, 0.5, P.acc, P.ink), M(9, 0, 0)); sub('om_tok', tk, { title: 'Token id', text: 'Appended to the sequence; the next decode step starts.', dl: [], tags: ['STANDARD'] }); label('token', M(9, 0.75, 0), { size: 0.3, small: true });
+  arrow([M(0.15, 0, 0), M(1.3, 0, 0)]); arrow([M(1.7, 0, 0), M(3.25, 0, 0)]); arrow([M(3.55, 0, 0), M(5.35, 0, 0)]); arrow([M(5.65, 0, 0), M(7.1, 0, 0)]); arrow([M(7.7, 0, 0), M(8.7, 0, 0)]);
+  arrow([M(9, 0.3, 0), M(9, 2.3, 0), M(0, 2.3, 0), M(0, 0.5, 0)], P.acc, true);
+  label('next step: embed it, run all 36 layers, +1 KV column', M(4.5, 2.75, 0), { size: 0.3, color: P.textAcc, small: true });
+  micro.om.paths = [[M(-0.5, 0, 0), M(1.5, 0, 0), M(3.4, 0, 0), M(5.5, 0, 0), M(7.4, 0, 0), M(9, 0, 0)]];
+  line([V(OX + 3, -1.9, 0), M(5, 3.5, 0)], P.ink2, true);
+})();
+
+/* ------------------------------------------------------------------ data flow particles */
+const flows = [];
+function flow(pts, n, color, speed, r) {
+  const segs = []; let L = 0;
+  for (let i = 1; i < pts.length; i++) { const l = pts[i].distanceTo(pts[i - 1]); segs.push([pts[i - 1], pts[i], L, l]); L += l; }
+  const mesh = new T.InstancedMesh(new T.SphereGeometry(r || 0.12, 12, 10), new T.MeshBasicMaterial({ color }), n);
+  mesh.visible = false; scene.add(mesh);
+  flows.push({ segs, L, n, mesh, speed: speed || 3, off: Math.random() });
+}
+const dummy = new T.Object3D();
+function posAt(f, s) { for (const [a, b, l0, l] of f.segs) if (s <= l0 + l) return a.clone().lerp(b, l ? (s - l0) / l : 0); const z = f.segs[f.segs.length - 1]; return z[1].clone(); }
+const mainLine = [V(0.3, 0, 0.3), V(5, 0, 0), V(8, 0, 0), V(vitX(31), 0, 0), V(MX, 0, 0), V(SX, 0, 0), V(RX, 0, 0), V(decX(35), 0, 0), V(OX, 0, 0), V(OX + 3, 0, 0), V(OX + 6, 0, 0), V(OX + 8.6, 0, 0)];
+flow(mainLine, 70, P.data, 4.2, 0.13);
+flow([V(SX, 0, -12.5), V(SX, 0, -7.6), V(SX, 0, 0)], 6, P.data, 2.5, 0.12);
+flow(loopPts, 8, P.data, 3, 0.11);
+for (let i = 0; i < 36; i += 1) flow([V(decX(i), 0.6, -0.2), V(decX(i), 0.6, -2.6)], 1, P.kv, 1.2, 0.09);
+Object.values(micro).forEach(m => m.paths.forEach((p, i) => flow(p, i === 0 && p.length === 2 ? 10 : 7, i === 0 ? P.ink2 : P.data, 2.2, 0.1)));
+
+/* ------------------------------------------------------------------ interaction */
+let flowOn = false, labelsOn = true, selected = null, walkI = -1;
+function setFlow(v) { flowOn = v; flows.forEach(f => { f.mesh.visible = v; }); $('#flowbtn').classList.toggle('on', v); $('#flowbtn').setAttribute('aria-pressed', v); labelsShape.forEach(s => { s.visible = v && labelsOn; }); }
+function setLabels(v) { labelsOn = v; labelsSmall.forEach(s => { s.visible = v; }); labelsShape.forEach(s => { s.visible = v && flowOn; }); $('#labbtn').classList.toggle('on', v); $('#labbtn').setAttribute('aria-pressed', v); }
+$('#flowbtn').addEventListener('click', () => setFlow(!flowOn));
+$('#labbtn').addEventListener('click', () => setLabels(!labelsOn));
+
+function highlight(id) {
+  if (selected && comps[selected]) { const o = comps[selected].obj; o.traverse(x => { if (x.userData.edgeMat) x.userData.edgeMat.color.setHex(x.userData.baseEdge); }); }
+  selected = id;
+  if (id && comps[id]) { const o = comps[id].obj; o.traverse(x => { if (x.userData.edgeMat) x.userData.edgeMat.color.setHex(P.acc); }); }
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function showInfo(id) {
+  const c = comps[id]; if (!c) return;
+  highlight(id);
+  if (c.vit != null) { attnMesh.material.map = drawAttn(FULL.includes(c.vit)); attnMesh.material.needsUpdate = true; }
+  const inside = c.inside && micro[c.inside];
+  $('#info').hidden = false; $('#showinfo').hidden = true;
+  $('#info').innerHTML = `<p class="kick">${esc(c.kick || '')}</p><h2>${esc(c.title)}</h2><p>${esc(c.text)}</p>` +
+    (c.dl && c.dl.length ? `<dl>${c.dl.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>` : '') +
+    `<div>${(c.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` +
+    `<div class="acts">${inside ? `<button class="pri" data-inside="${c.inside}">Look inside</button>` : ''}${String(id).includes('_') ? '<button data-view="back">Back to the line</button>' : ''}<button data-walk="-1">◂ Prev</button><button data-walk="1">Next ▸</button><button data-close="1">Hide</button></div>`;
+}
+const WALK = ['frames', 'sampler', 'patch', 'pm_brick', 'pm_w', 'vit0', 'vm_qkv', 'vm_attn', 'vm_gate', 'vit7', 'merger', 'mm_cat', 'mm_l2', 'text', 'embed', 'splice', 'mrope', 'dec0', 'dm_n1', 'dm_heads', 'dm_cache', 'dm_attn', 'dm_add1', 'dm_gate', 'dm_add2', 'kv0', 'dec35', 'fnorm', 'lmhead', 'logits', 'token'];
+function center(id) { const o = comps[id].obj; const b = new T.Box3().setFromObject(o); return b.getCenter(V(0, 0, 0)); }
+function focus(id, dist) {
+  const c = center(id), isMicro = c.y < -5;
+  const off = isMicro ? V(0.5, 3.2, dist || 9) : V(1.2, 3.6, dist || 10);
+  fly(c.clone().add(off), c);
+}
+$('#info').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.inside) { const m = micro[t.dataset.inside]; const a = Math.max(camera.aspect, 0.45), d = Math.min(120, m.span / (2 * 0.344 * a) * 1.15 + 3); fly(m.center.clone().add(V(0, d * 0.32, d)), m.center.clone().add(V(0, 0.6, 0))); if (!flowOn) setFlow(true); }
+  if (t.dataset.view === 'back') view('overview');
+  if (t.dataset.walk) { const cur = WALK.indexOf(selected); walkI = Math.max(0, Math.min(WALK.length - 1, (cur < 0 ? walkI : cur) + (+t.dataset.walk))); showInfo(WALK[walkI]); focus(WALK[walkI]); }
+  if (t.dataset.close) { $('#info').hidden = true; $('#showinfo').hidden = false; }
+});
+$('#showinfo').addEventListener('click', () => { $('#info').hidden = false; $('#showinfo').hidden = true; });
+
+/* camera fly */
+let flyA = null;
+function fly(pos, target, ms) { flyA = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target, start: performance.now(), dur: ms || 900 }; }
+const VIEWS = {
+  overview: () => { const a = camera.aspect || 1.6; const d = Math.min(210, 50 / (0.344 * Math.max(a, 0.5))); return [V(38, 10, d), V(38, -6, 0)]; },
+  video: () => [V(4.5, 5, 13), V(4.5, 0, 0)],
+  vision: () => [V(vitX(15.5) - 4, 9, 19), V(vitX(15.5), 0, 0)],
+  merger: () => [V(MX + 2, 4.5, 11), V(MX, -0.5, 0)],
+  splice: () => [V(SX + 9, 11, 8), V(SX, 0, -5)],
+  decoder: () => [V(decX(17.5) - 4, 9, 20), V(decX(17.5), 0, -1.2)],
+  output: () => [V(OX + 4, 6, 14), V(OX + 4.5, 0, 0)],
+  inside: () => { const a = camera.aspect || 1.6; const d = Math.min(210, 46 / (0.344 * Math.max(a, 0.5))); return [V(36, -4, d), V(36, -12, 0)]; }
+};
+function view(name) {
+  $$('#views button').forEach(b => b.classList.toggle('on', b.dataset.view === name));
+  const [p, t] = VIEWS[name](); fly(p, t);
+}
+function $$(s) { return [...document.querySelectorAll(s)]; }
+$('#views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) view(b.dataset.view); });
+
+/* picking: a tap (not a drag) selects */
+const ray = new T.Raycaster(), mouse = new T.Vector2();
+let down = null;
+cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+cv.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  const r = cv.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(pick, false)[0];
+  if (hit && hit.object.userData.id) { showInfo(hit.object.userData.id); $('#hint').hidden = true; }
+});
+
+/* ------------------------------------------------------------------ loop */
+function resize() { const r = $('#stage').getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe($('#stage'));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (flyA) {
+    const k = Math.min(1, (now - flyA.start) / flyA.dur), e = reduce ? 1 : 1 - Math.pow(1 - k, 3);
+    camera.position.lerpVectors(flyA.p0, flyA.p1, e); controls.target.lerpVectors(flyA.t0, flyA.t1, e);
+    if (k >= 1 || reduce) flyA = null;
+  }
+  controls.update();
+  if (flowOn) {
+    const t = now / 1000;
+    flows.forEach(f => {
+      for (let i = 0; i < f.n; i++) {
+        const s = (((t * f.speed) / f.L + i / f.n + f.off) % 1) * f.L;
+        dummy.position.copy(posAt(f, s)); dummy.updateMatrix(); f.mesh.setMatrixAt(i, dummy.matrix);
+      }
+      f.mesh.instanceMatrix.needsUpdate = true;
+    });
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+resize();
+const [p0, t0] = VIEWS.overview(); camera.position.copy(p0); controls.target.copy(t0);
+setLabels(true); setFlow(false);
+$('#info').innerHTML = `<p class="kick">QWEN2.5-VL-3B · THE WHOLE MODEL IN ONE LINE</p><h2>Left to right is the order data flows</h2><p>Video frames → sampler → patch embedding → 32 vision blocks → merger → splice with text → MRoPE positions → 36 decoder layers (each writing its yellow KV shelf) → final norm → output head → next token, which loops back. Below the line are cut-away views of what is inside each kind of block.</p><p>Tap any block. Turn on <b>Data flow</b> to see tensors move and their shapes. Box sizes are log-scaled from the real widths; the numbers are exact.</p><div class="acts"><button class="pri" data-walk="1">Walk the route ▸</button><button data-close="1">Hide</button></div>`;
+requestAnimationFrame(tick);
+window.__ready = true; window.__lab = { showInfo, focus, micro, fly, V, view, scene, camera };
+}
+</script>
+</body>
+</html>
