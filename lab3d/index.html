@@ -47,13 +47,50 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .mini{position:absolute;left:12px;bottom:12px;border:1.5px solid var(--ink);background:var(--paper);border-radius:10px;padding:7px 12px;font-weight:700}
 .legend{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--ink2);background:color-mix(in srgb,var(--bg) 85%,transparent);padding:6px 9px;border-radius:8px;pointer-events:none}
 .legend i{display:inline-block;width:11px;height:11px;border:1.5px solid var(--ink);border-radius:2px;margin-right:6px;vertical-align:-1px}
+/* what-changes table, math blocks, chips, ledger (added for the zoom deck) */
+:root{--ks:light-dark(#2456E0,#7A9DFF);--kt:light-dark(#0E7C6B,#4FC7B4);--kv:light-dark(#C2410C,#FF9A62)}
+.info{width:min(460px,calc(100% - 24px))}
+.info.wide{width:min(820px,calc(100% - 24px))}
+.info .top2{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.info .wbtn{flex:none;border:1.5px solid var(--line);background:var(--paper);border-radius:7px;font-size:12.5px;font-weight:700;padding:3px 8px;min-height:30px}
+.ch{display:grid;gap:6px;margin:6px 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.chr{display:grid;grid-template-columns:104px minmax(0,1fr);gap:1px 9px;align-items:start;font-size:13.5px;line-height:1.35}
+.chk{grid-row:span 2;font:700 10.5px 'JetBrains Mono',monospace;letter-spacing:.03em;text-transform:uppercase;border-radius:5px;padding:3px 5px;text-align:center;color:#fff;align-self:start}
+.chk.s{background:var(--ks)}.chk.t{background:var(--kt)}.chk.v{background:var(--kv)}
+.chk.no{background:transparent;color:var(--mute);border:1px dashed var(--line);padding:2px 4px}
+.chr b{font-weight:700;color:var(--ink)}.chr .why{color:var(--ink2);font-size:13px}
+.mx{border-top:1px solid var(--line);padding-top:9px;margin-top:9px}
+.mxn{font-weight:800;font-size:13.5px;margin:0 0 4px;color:var(--ink)}
+.tex{overflow-x:auto;overflow-y:hidden;padding:3px 0;font-size:15px;max-width:100%}
+.info .katex-display{margin:.3em 0}
+.tex.inl{display:inline;font-size:14px}
+.mxw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:6px 0;font-size:13px;color:var(--ink2)}
+.mxw dt{margin:0}.mxw dd{margin:0;font:400 13px/1.4 Inter,system-ui,sans-serif;color:var(--ink2);overflow-wrap:anywhere}
+.mxe{margin:6px 0 0;font:600 11px 'JetBrains Mono',monospace;color:var(--mute)}
+body.nomath .mx{display:none}
+.rawtex{font:13px 'JetBrains Mono',monospace;white-space:pre-wrap}
+.ledger{position:absolute;inset:10px;margin:auto;max-width:1040px;height:fit-content;max-height:calc(100% - 20px);overflow:auto;background:var(--paper);border:1.5px solid var(--ink);border-radius:12px;padding:14px 16px;z-index:6}
+.ledger h2{margin:0 0 4px;font-size:19px;font-weight:900}
+.ledger p{margin:0 0 10px;color:var(--ink2);font-size:14px}
+.ledger table{border-collapse:collapse;width:100%;font-size:13px}
+.ledger th,.ledger td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.ledger th{font:700 11.5px 'JetBrains Mono',monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+.ledger td.n{font:600 12.5px 'JetBrains Mono',monospace;white-space:nowrap}
+.ledger .k{display:inline-block;font:700 10.5px 'JetBrains Mono',monospace;color:#fff;border-radius:4px;padding:1px 5px;margin:0 4px 2px 0}
+.ledger .k.s{background:var(--ks)}.ledger .k.t{background:var(--kt)}.ledger .k.v{background:var(--kv)}
+.ledger .x{float:right;border:1.5px solid var(--ink);background:var(--paper);border-radius:8px;padding:4px 10px;font-weight:700;min-height:34px}
+.legend .k{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 @media (max-width:640px){
   .top h1{font-size:15px}
-  .info{left:8px;right:8px;width:auto;bottom:8px;max-height:46%}
+  .info,.info.wide{left:8px;right:8px;width:auto;bottom:8px;max-height:52%}
+  .info .wbtn{display:none}
   .legend{display:none}
   .hint{top:6px;right:6px}
+  .chr{grid-template-columns:88px minmax(0,1fr)}
+  .ledger{inset:6px;padding:10px}
 }
 </style>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
 </head>
 <body>
 <header class="top">
@@ -67,19 +104,25 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
     <button data-view="decoder">Decoder + KV</button>
     <button data-view="output">Output</button>
     <button data-view="inside">All insides</button>
+    <button data-view="deck1">Deck ① frames → pixels</button>
+    <button data-view="deck2">Deck ② patches → encoder</button>
+    <button data-view="deck3">Deck ③ encoder → decoder</button>
   </nav>
-  <div class="sw"><button id="flowbtn" aria-pressed="false">Data flow</button><button id="labbtn" class="on" aria-pressed="true">Labels</button><button id="fsbtn" title="Full screen (F)">⛶ Full screen</button></div>
+  <div class="sw"><button id="flowbtn" aria-pressed="false">Data flow</button><button id="labbtn" class="on" aria-pressed="true">Labels</button><button id="tagbtn" class="on" aria-pressed="true" title="Space · Time · Vision↔text chips">Tags</button><button id="mathbtn" class="on" aria-pressed="true">Math</button><button id="ledbtn" aria-pressed="false">Ledger</button><button id="fsbtn" title="Full screen (F)">⛶ Full screen</button></div>
 </header>
 <div id="stage">
   <canvas id="cv" aria-label="3D model of Qwen2.5-VL-3B: drag to rotate, pinch or scroll to zoom, tap a block for details"></canvas>
   <div class="hint" id="hint">drag to orbit · pinch / scroll to zoom · two fingers to pan · tap any block</div>
-  <div class="legend"><span><i style="background:#EEF2FB"></i>vision side</span><span><i style="background:#FFFFFF"></i>language side</span><span><i style="background:#FFF3C4"></i>memory (KV cache)</span><span><i style="background:#2456E0;border-color:#2456E0"></i>selected · data</span></div>
+  <div class="legend"><span><i style="background:#EEF2FB"></i>vision side</span><span><i style="background:#FFFFFF"></i>language side</span><span><i style="background:#FFF3C4"></i>memory (KV cache)</span><span><i style="background:#2456E0;border-color:#2456E0"></i>selected · data</span><span><b class="k" style="background:var(--ks)"></b>space: compress / mix</span><span><b class="k" style="background:var(--kt)"></b>time: compress / mix</span><span><b class="k" style="background:var(--kv)"></b>vision ↔ text</span></div>
   <aside class="info" id="info" aria-live="polite"></aside>
   <button class="mini" id="showinfo" hidden>Show details</button>
+  <section class="ledger" id="ledger" hidden aria-label="Compression ledger"></section>
 </div>
 <p id="nogl" hidden style="padding:20px">This page needs WebGL, which this browser has turned off.</p>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/OrbitControls.js"></script>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="js/prompt_tokens.js"></script>
 <script>
 {
 'use strict';
@@ -175,7 +218,15 @@ function arrow(points, color, dashed) {
 }
 function curve(a, b, lift, n) { const mid = a.clone().add(b).multiplyScalar(0.5); mid.y += lift; const c = new T.QuadraticBezierCurve3(a, mid, b); return c.getPoints(n || 32); }
 function node(r, color, p) { const m = new T.Mesh(new T.SphereGeometry(r, 24, 16), new T.MeshLambertMaterial({ color })); m.position.copy(p); scene.add(m); return m; }
-function textureGrid(cols, rows, draw) { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * rows / cols); draw(c.getContext('2d'), c.width, c.height); const t = new T.CanvasTexture(c); t.anisotropy = maxAniso; return t; }
+function textureGrid(cols, rows, draw, px) { const c = document.createElement('canvas'); c.width = px || 512; c.height = Math.round(c.width * rows / cols); draw(c.getContext('2d'), c.width, c.height); const t = new T.CanvasTexture(c); t.anisotropy = maxAniso; return t; }
+/* Space / Time / Vision-text chips: what each stage does to the data (toggled with Tags) */
+const KC = dark ? { s: '#7A9DFF', t: '#4FC7B4', v: '#FF9A62', n: '#3A3F47' } : { s: '#2456E0', t: '#0E7C6B', v: '#C2410C', n: '#8D939C' };
+const tagSprites = [], tickers = [];
+function chip(text, p, kind, size) {
+  const sp = label(text, p, { size: size || 0.3, mono: true, weight: 700, color: '#FFFFFF', bg: KC[kind] || KC.n });
+  tagSprites.push(sp); return sp;
+}
+function chips(list, p, size) { list.forEach((c, i) => chip(c[1], p.clone().add(V(0, -i * (size || 0.3) * 1.45, 0)), c[0], size)); }
 function plane(w, h, tex, p, rotY) { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide })); m.position.copy(p); m.rotation.y = rotY || 0; scene.add(m); return m; }
 
 /* the example run every shape refers to (640x360, 10 s, 30 fps, 2 fps sampling; computed with the real qwen-vl-utils rules) */
@@ -518,11 +569,18 @@ for (let i = 0; i < 36; i += 1) flow([V(decX(i), 0.6, -0.2), V(decX(i), 0.6, -2.
 Object.values(micro).forEach(m => m.paths.forEach((p, i) => flow(p, i === 0 && p.length === 2 ? 10 : 7, i === 0 ? P.ink2 : P.data, 2.2, 0.1)));
 
 /* ------------------------------------------------------------------ interaction */
-let flowOn = false, labelsOn = true, selected = null, walkI = -1;
+let flowOn = false, labelsOn = true, tagsOn = true, mathOn = true, selected = null, walkI = -1;
 function setFlow(v) { flowOn = v; flows.forEach(f => { f.mesh.visible = v; }); $('#flowbtn').classList.toggle('on', v); $('#flowbtn').setAttribute('aria-pressed', v); labelsShape.forEach(s => { s.visible = v && labelsOn; }); }
 function setLabels(v) { labelsOn = v; labelsSmall.forEach(s => { s.visible = v; }); labelsShape.forEach(s => { s.visible = v && flowOn; }); $('#labbtn').classList.toggle('on', v); $('#labbtn').setAttribute('aria-pressed', v); }
+function setTags(v) { tagsOn = v; tagSprites.forEach(s => { s.visible = v; }); $('#tagbtn').classList.toggle('on', v); $('#tagbtn').setAttribute('aria-pressed', v); }
+function setMath(v) { mathOn = v; document.body.classList.toggle('nomath', !v); $('#mathbtn').classList.toggle('on', v); $('#mathbtn').setAttribute('aria-pressed', v); }
+function refresh() { setFlow(flowOn); setLabels(labelsOn); setTags(tagsOn); }
 $('#flowbtn').addEventListener('click', () => setFlow(!flowOn));
 $('#labbtn').addEventListener('click', () => setLabels(!labelsOn));
+$('#tagbtn').addEventListener('click', () => setTags(!tagsOn));
+$('#mathbtn').addEventListener('click', () => setMath(!mathOn));
+$('#ledbtn').addEventListener('click', () => { const l = $('#ledger'); l.hidden = !l.hidden; $('#ledbtn').classList.toggle('on', !l.hidden); $('#ledbtn').setAttribute('aria-pressed', !l.hidden); });
+$('#ledger').addEventListener('click', e => { if (e.target.closest('[data-closeledger]')) { $('#ledger').hidden = true; $('#ledbtn').classList.remove('on'); $('#ledbtn').setAttribute('aria-pressed', 'false'); } });
 function toggleFS() { const d = document; try { if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const e = d.documentElement; const r = (e.requestFullscreen || e.webkitRequestFullscreen).call(e); if (r && r.catch) r.catch(() => alert('Full screen is blocked here. Open the page in its own browser tab, or press F11.')); } } catch (err) { alert('Full screen is blocked here. Open the page in its own browser tab, or press F11.'); } }
 $('#fsbtn').addEventListener('click', toggleFS);
 document.addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.target.closest('input,textarea')) toggleFS(); });
@@ -534,29 +592,76 @@ function highlight(id) {
   if (id && comps[id]) { const o = comps[id].obj; o.traverse(x => { if (x.userData.edgeMat) x.userData.edgeMat.color.setHex(P.acc); }); }
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CHN = [['s', 'Space'], ['t', 'Time'], ['v', 'Vision ↔ text']];
+function chHTML(ch) {
+  if (!ch) return '';
+  return `<div class="ch" aria-label="What changes here">${CHN.map(([k, n]) => { const r = ch[k]; if (!r) return ''; const none = r[0] === 'none'; return `<div class="chr"><span class="chk ${none ? 'no' : k}">${n}</span><b>${esc(r[1])}</b><span class="why">${esc(r[2] || '')}</span></div>`; }).join('')}</div>`;
+}
+function mathHTML(list) {
+  if (!list || !list.length) return '';
+  return list.map(m => `<div class="mx"><p class="mxn">${esc(m.name)}</p><div class="tex" data-tex="${esc(m.tex)}"></div>` +
+    (m.where && m.where.length ? `<dl class="mxw">${m.where.map(w => `<dt><span class="tex inl" data-tex="${esc(w[0])}" data-inline="1"></span></dt><dd>${esc(w[1])}</dd>`).join('')}</dl>` : '') +
+    (m.ex ? `<p class="mxe">${esc(m.exTag || 'WORKED EXAMPLE')}</p><div class="tex" data-tex="${esc(typeof m.ex === 'function' ? m.ex() : m.ex)}"></div>` : '') + '</div>').join('');
+}
+function renderTex(root) {
+  root.querySelectorAll('[data-tex]').forEach(el => {
+    const s = el.getAttribute('data-tex');
+    if (!window.katex) { el.textContent = s; el.classList.add('rawtex'); return; }
+    try { window.katex.render(s, el, { displayMode: !el.dataset.inline, throwOnError: false, strict: false }); } catch (err) { el.textContent = s; el.classList.add('rawtex'); }
+  });
+}
 function showInfo(id) {
   const c = comps[id]; if (!c) return;
   highlight(id);
   if (c.vit != null) { attnMesh.material.map = drawAttn(FULL.includes(c.vit)); attnMesh.material.needsUpdate = true; }
+  if (c.onShow) c.onShow();
   const inside = c.inside && micro[c.inside];
+  const W = walkOf(id), wi = W.indexOf(id);
   $('#info').hidden = false; $('#showinfo').hidden = true;
-  $('#info').innerHTML = `<p class="kick">${esc(c.kick || '')}</p><h2>${esc(c.title)}</h2><p>${esc(c.text)}</p>` +
+  $('#info').innerHTML = `<div class="top2"><p class="kick">${esc(c.kick || '')}</p><button class="wbtn" data-wide="1" title="Wider card">${$('#info').classList.contains('wide') ? '⤡ narrow' : '⤢ wide'}</button></div><h2>${esc(c.title)}</h2><p>${esc(c.text)}</p>` +
+    chHTML(c.ch) +
     (c.dl && c.dl.length ? `<dl>${c.dl.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>` : '') +
+    mathHTML(c.math) +
     `<div>${(c.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` +
-    `<div class="acts">${inside ? `<button class="pri" data-inside="${c.inside}">Look inside</button>` : ''}${String(id).includes('_') ? '<button data-view="back">Back to the line</button>' : ''}<button data-walk="-1">◂ Prev</button><button data-walk="1">Next ▸</button><button data-close="1">Hide</button></div>`;
+    `<div class="acts">${(c.acts || []).map(a => `<button class="pri" data-act="${esc(a[1])}">${esc(a[0])}</button>`).join('')}${inside ? `<button class="pri" data-inside="${c.inside}">Look inside</button>` : ''}${String(id).includes('_') || c.deck ? '<button data-view="back">Back to the line</button>' : ''}<button data-walk="-1">◂ Prev</button><button data-walk="1">Next ▸</button><button data-close="1">Hide</button></div>` +
+    (wi >= 0 ? `<p class="kick" style="margin-top:6px">${W === WALKS.deck ? 'deck walk' : 'route'} · stop ${wi + 1} of ${W.length}</p>` : '');
+  renderTex($('#info'));
+  $('#info').scrollTop = 0;
 }
 const WALK = ['frames', 'sampler', 'patch', 'pm_brick', 'pm_w', 'vit0', 'vm_qkv', 'vm_attn', 'vm_gate', 'vit7', 'merger', 'mm_cat', 'mm_l2', 'text', 'embed', 'splice', 'mrope', 'dec0', 'dm_n1', 'dm_heads', 'dm_cache', 'dm_attn', 'dm_add1', 'dm_gate', 'dm_add2', 'kv0', 'dec35', 'fnorm', 'lmhead', 'logits', 'token'];
-function center(id) { const o = comps[id].obj; const b = new T.Box3().setFromObject(o); return b.getCenter(V(0, 0, 0)); }
+const WALKS = { main: WALK, deck: [] };
+function walkOf(id) { for (const k of Object.keys(WALKS)) if (WALKS[k].includes(id)) return WALKS[k]; return WALKS.main; }
+function center(id) { const c = comps[id]; if (c.at) return c.at.clone(); const b = new T.Box3().setFromObject(c.obj); return b.getCenter(V(0, 0, 0)); }
+/* keep the subject in the part of the screen the info card does not cover */
+function cardFrac() {
+  const info = $('#info'), st = $('#stage').getBoundingClientRect();
+  if (info.hidden || !st.width) return { w: 0, h: 0 };
+  const r = info.getBoundingClientRect();
+  return st.width > 760 ? { w: Math.min(0.6, (r.width + 24) / st.width), h: 0 } : { w: 0, h: Math.min(0.6, (r.height + 16) / st.height) };
+}
+function framed(tgt, off) {
+  const f = cardFrac(), d = off.length(), visW = 2 * d * 0.344 * camera.aspect, visH = 2 * d * 0.344;
+  const sh = V(-f.w * visW / 2, -f.h * visH / 2, 0);
+  const t = tgt.clone().add(sh);
+  fly(t.clone().add(off), t);
+}
 function focus(id, dist) {
-  const c = center(id), isMicro = c.y < -5;
-  const off = isMicro ? V(0.5, 3.2, dist || 9) : V(1.2, 3.6, dist || 10);
-  fly(c.clone().add(off), c);
+  const c = center(id), isMicro = c.y < -5, isDeck = c.y > 15;
+  if (isDeck) {
+    const cc = comps[id], span = cc.span || 6, f = cardFrac(), a = Math.max(camera.aspect * (1 - f.w), 0.42);
+    const d = Math.max(5, Math.min(90, span / (2 * 0.344 * a) * 1.06 + 1.5));
+    framed(c.clone().add(cc.look || V(0, 0, 0)), V(0, d * 0.26, d));
+    return;
+  }
+  framed(c, isMicro ? V(0.5, 3.2, dist || 9) : V(1.2, 3.6, dist || 10));
 }
 $('#info').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.wide) { $('#info').classList.toggle('wide'); t.textContent = $('#info').classList.contains('wide') ? '⤡ narrow' : '⤢ wide'; return; }
+  if (t.dataset.act) { const c = comps[selected]; if (c && c.onAct) c.onAct(t.dataset.act, t); return; }
   if (t.dataset.inside) { const m = micro[t.dataset.inside]; const a = Math.max(camera.aspect, 0.45), d = Math.min(120, m.span / (2 * 0.344 * a) * 1.15 + 3); fly(m.center.clone().add(V(0, d * 0.32, d)), m.center.clone().add(V(0, 0.6, 0))); if (!flowOn) setFlow(true); }
   if (t.dataset.view === 'back') view('overview');
-  if (t.dataset.walk) { const cur = WALK.indexOf(selected); walkI = Math.max(0, Math.min(WALK.length - 1, (cur < 0 ? walkI : cur) + (+t.dataset.walk))); showInfo(WALK[walkI]); focus(WALK[walkI]); }
+  if (t.dataset.walk) { const Wk = walkOf(selected), cur = Wk.indexOf(selected); walkI = Math.max(0, Math.min(Wk.length - 1, (cur < 0 ? walkI : cur) + (+t.dataset.walk))); showInfo(Wk[walkI]); focus(Wk[walkI]); }
   if (t.dataset.close) { $('#info').hidden = true; $('#showinfo').hidden = false; }
 });
 $('#showinfo').addEventListener('click', () => { $('#info').hidden = false; $('#showinfo').hidden = true; });
@@ -607,6 +712,7 @@ function tick(now) {
     if (k >= 1 || reduce) flyA = null;
   }
   controls.update();
+  for (const f of tickers) f(dt, now);
   if (flowOn) {
     const t = now / 1000;
     flows.forEach(f => {
@@ -625,8 +731,14 @@ const [p0, t0] = VIEWS.overview(); camera.position.copy(p0); controls.target.cop
 setLabels(true); setFlow(false);
 $('#info').innerHTML = `<p class="kick">QWEN2.5-VL-3B · THE WHOLE MODEL IN ONE LINE</p><h2>Left to right is the order data flows</h2><p>Video frames → sampler → patch embedding → 32 vision blocks → merger → splice with text → MRoPE positions → 36 decoder layers (each writing its yellow KV shelf) → final norm → output head → next token, which loops back. Below the line are cut-away views of what is inside each kind of block.</p><p>Tap any block. Turn on <b>Data flow</b> to see tensors move and their shapes. Box sizes are log-scaled from the real widths; the numbers are exact.</p><div class="acts"><button class="pri" data-walk="1">Walk the route ▸</button><button data-close="1">Hide</button></div>`;
 requestAnimationFrame(tick);
-window.__ready = true; window.__lab = { showInfo, focus, micro, fly, V, view, scene, camera };
+/* shared with js/deck.js (the zoom deck) and js/enrich.js (math, chips, ledger) */
+window.L3D = { T, V, P, KC, scene, camera, controls, box, put, reg, label, arrow, line, curve, node, plane, textureGrid, flow, chip, chips,
+  comps, pick, labelsSmall, labelsShape, tagSprites, tickers, micro, VIEWS, WALKS, EX, fmt, dark, maxAniso, view, fly, focus, showInfo, refresh,
+  vitX, decX, MX, SX, RX, OX, YM, flowOn: () => flowOn, setFlow };
+window.__ready = true; window.__lab = { showInfo, focus, micro, fly, V, view, scene, camera, comps };
 }
 </script>
+<script src="js/deck.js"></script>
+<script src="js/enrich.js"></script>
 </body>
 </html>

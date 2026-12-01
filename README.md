@@ -1,6 +1,6 @@
 # qwen-vl-lab
 
-Live pages: [Qwen2.5-VL model lab](https://claude.ai/artifact/8mKwTzQg3ztbzzFaPBJpYn) · [Qwen2.5-VL real tensors](https://claude.ai/artifact/6xeW5ybx5cSFYgvjGAXvkd) · [Qwen2.5-VL in 3D](https://claude.ai/artifact/VJsGvtUG8ueBaEFPcgfy7N)
+Live pages: [Qwen2.5-VL model lab](https://claude.ai/artifact/8mKwTzQg3ztbzzFaPBJpYn) · [Qwen2.5-VL real tensors](https://claude.ai/artifact/6xeW5ybx5cSFYgvjGAXvkd) · [Qwen2.5-VL in 3D](https://claude.ai/artifact/VJsGvtUG8ueBaEFPcgfy7N) · [Where does a track's identity live?](https://claude.ai/artifact/36G1tbgYNJQSXgtv4upjwG)
 
 An interactive lab for understanding **Qwen2.5-VL-3B** from first principles (and how **Qwen3-VL-4B** differs):
 how a video is sampled, cut into patches, encoded, merged, positioned with MRoPE, read by 36 decoder layers,
@@ -16,7 +16,11 @@ and kept in the KV cache. Built for intuition first, with a math switch.
 | `realtensors/notebook/qwen25vl_tracer.py` | The tracer the notebook embeds (forward hooks + an SDPA wrapper that copies the last attention row; logits are unchanged). |
 | `realtensors/viewer/` | The separate real-tensors page that reads `trace.json`. |
 | `realtensors/test/` | End-to-end tests on a tiny random Qwen2.5-VL (same classes, tiny sizes) with the real processors and qwen-vl-utils. |
-| `lab3d/` | The 3D model: the whole route in one line (frames → sampler → patch embed → 32 vision blocks → merger → splice → MRoPE → 36 decoder layers + KV shelves → output), tap any block, cut-away views of every block type, data-flow switch. Three.js r128, no build step. |
+| `lab3d/` | The 3D model: the whole route in one line (frames → sampler → patch embed → 32 vision blocks → merger → splice → MRoPE → 36 decoder layers + KV shelves → output), tap any block, cut-away views of every block type, data-flow switch. Three.js r128, no build step. Full screen with **F**. |
+| `lab3d/js/deck.js` | The zoom deck above the line: a drawn street clip run through the real preprocessing (frame sampling, smart_resize, antialiased bicubic with a = −0.5, CLIP normalisation, patchify order), one 2×2 block as its real 4 × 1,176 numbers (unroll animation), patch embedding, 24 windows + 2D RoPE dials, window reorder, merger order, the exact prompt token ids, the embedding table, the spliced 3,025-token sequence, the MRoPE position lattice, and the decoder's who-sees-whom mask. |
+| `lab3d/js/enrich.js` | Space / time / vision–text tags for every stage, named formulas (KaTeX) in every card, and the compression ledger. |
+| `identity/` | Research page: seven places a track's identity could live inside Qwen2.5-VL, tests to find out (probes, tracking heads, swaps, KV transplant), read-outs, and ways to train the model to output identity and feed it back after occlusion or a KV reset. Sources checked; notes in `identity/notes.md`. |
+| `tools/prompt_tokens.py` | Exact Qwen2 tokenization of the example prompt (llama.cpp `ggml-vocab-qwen2.gguf`, validated 46/46). |
 | `facts/qwen_vl_facts.json` | Every architecture number with its source (report, config, code). |
 
 ## Sources

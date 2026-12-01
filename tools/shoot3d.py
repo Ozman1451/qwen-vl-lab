@@ -1,26 +1,18 @@
-import asyncio, sys
-from playwright.async_api import async_playwright
-url = sys.argv[1]
-async def main():
-    async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--allow-file-access-from-files','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
-        for name, w, h in [('desk', 1280, 800), ('phone', 390, 844)]:
-            pg = await b.new_page(viewport={'width': w, 'height': h})
-            errs = []
-            pg.on('pageerror', lambda e: errs.append(str(e)))
-            pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'fonts' not in m.text and 'TUNNEL' not in m.text else None)
-            await pg.goto(url); await pg.wait_for_timeout(2500)
-            await pg.screenshot(path=f'/tmp/shots/3d-{name}-overview.png')
-            if name == 'desk':
-                await pg.click('#flowbtn'); await pg.click('[data-view="decoder"]'); await pg.wait_for_timeout(1500)
-                await pg.screenshot(path='/tmp/shots/3d-desk-decoder.png')
-                await pg.evaluate("document.querySelector('[data-close]') && document.querySelector('[data-close]').click()")
-                await pg.click('[data-view="inside"]'); await pg.wait_for_timeout(1500)
-                await pg.screenshot(path='/tmp/shots/3d-desk-inside.png')
-                # tap center of the canvas
-                await pg.mouse.click(640, 420); await pg.wait_for_timeout(500)
-                await pg.screenshot(path='/tmp/shots/3d-desk-tap.png')
-            print(name, 'errors', errs[:6], await pg.evaluate('!!window.__ready'))
-            await pg.close()
-        await b.close()
-asyncio.run(main())
+"""Screenshot the 3D model: every deck station (desktop) and a few on a phone viewport."""
+import sys
+from playwright.sync_api import sync_playwright
+ids = sys.argv[1].split(',') if len(sys.argv) > 1 else None
+W, H = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (1440, 900)
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    pg = b.new_page(viewport={'width': W, 'height': H}, device_scale_factor=1)
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto('file:///home/claude/qwen-vl-lab/lab3d/index.html'); pg.wait_for_timeout(3500)
+    ids = ids or pg.evaluate('window.L3D.WALKS.deck')
+    for i in ids:
+        pg.evaluate(f"() => {{ window.L3D.showInfo('{i}'); window.L3D.focus('{i}'); }}")
+        pg.wait_for_timeout(1300)
+        pg.screenshot(path=f'/tmp/d_{i}_{W}.png')
+    print('errors', errs)
+    b.close()

@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where does a track's identity live? · Qwen2.5-VL</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<style>
+/* VOICE  research explainer for one student: intuition first, every claim tagged with where it comes from
+   IDEA   a map of the seven places a tracklet's identity could live inside Qwen2.5-VL, then how to test, read out and re-feed it
+   COLOUR warm paper #F7F6F2, ink #15181D, one accent #2456E0; amber marks what survives a KV reset; red only for the reset itself
+   TYPE   Inter for prose, JetBrains Mono for tags, shapes and numbers
+   LAYOUT one reading column (760px) with wide figures; sticky contents; Ask panel bottom-right */
+:root{color-scheme:light dark;
+--bg:light-dark(#F7F6F2,#121417);--paper:light-dark(#FFFFFF,#1B1E23);--ink:light-dark(#15181D,#ECEDEF);--ink2:light-dark(#4A505A,#B9BEC6);
+--mute:light-dark(#7A808A,#8D939C);--line:light-dark(#C8CCD2,#3A3F47);--acc:light-dark(#2456E0,#7A9DFF);--accbg:light-dark(#E8EEFC,#1E2A4A);
+--mem:light-dark(#FFF3C4,#3B3318);--memink:light-dark(#6B5600,#F2D77A);--red:light-dark(#C62F25,#FF7A6E);--vis:light-dark(#EEF2FB,#1F2A3D)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.62 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--acc)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:820px;margin:0 auto;padding:0 20px 120px}
+.wide{max-width:1060px;margin:0 auto}
+header.hero{padding:44px 0 10px}
+.eyebrow{font:600 12.5px 'JetBrains Mono',ui-monospace,monospace;color:var(--mute);letter-spacing:.04em;text-transform:uppercase;margin:0 0 8px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.08;font-weight:900;letter-spacing:-.02em;margin:0 0 14px}
+h2{font-size:clamp(23px,3.2vw,30px);line-height:1.15;font-weight:900;letter-spacing:-.01em;margin:0 0 10px}
+h3{font-size:19px;line-height:1.25;font-weight:800;margin:22px 0 6px}
+.num{font:600 13px 'JetBrains Mono',monospace;color:var(--mute);display:block;margin-bottom:4px}
+p{margin:0 0 14px;color:var(--ink2)}
+p b,li b{color:var(--ink)}
+section{padding:34px 0 8px;border-top:1px solid var(--line);margin-top:26px}
+.take{background:var(--paper);border:1.5px solid var(--ink);border-left:6px solid var(--acc);border-radius:10px;padding:12px 16px;margin:14px 0 18px;font-weight:700;font-size:18px;line-height:1.45;color:var(--ink)}
+.tag{display:inline-block;font:600 11px 'JetBrains Mono',monospace;color:var(--ink2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;margin:0 3px 3px 0;vertical-align:1px;white-space:nowrap}
+.tag.src{border-color:var(--acc);color:var(--acc)}
+.tag.nf{border-style:dashed}
+.tag a{color:inherit;text-decoration:none}
+nav.toc{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.toc .in{max-width:1060px;margin:0 auto;padding:8px 20px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+nav.toc .in::-webkit-scrollbar{display:none}
+nav.toc a{flex:none;font:600 13px Inter,sans-serif;color:var(--ink2);text-decoration:none;border:1.5px solid var(--line);background:var(--paper);border-radius:8px;padding:5px 10px}
+nav.toc a.on{border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+figure{margin:18px 0 22px}
+figure svg{width:100%;height:auto;display:block;background:var(--paper);border:1.5px solid var(--ink);border-radius:12px}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0 16px}
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h4{margin:0 0 4px;font-size:15.5px;font-weight:800}
+.card p{margin:0;font-size:14.5px}
+.card .k{font:700 11px 'JetBrains Mono',monospace;color:var(--acc);letter-spacing:.04em}
+.site{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;margin:16px 0;scroll-margin-top:70px;transition:border-color .3s}
+.site.hl{border-color:var(--acc);box-shadow:0 0 0 3px var(--accbg)}
+.site h3{margin-top:0;display:flex;gap:10px;align-items:baseline}
+.site h3 .sn{flex:none;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;font:800 14px Inter,sans-serif;display:inline-grid;place-items:center;transform:translateY(2px)}
+.site .row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 14px;margin:8px 0;font-size:15px}
+.site .row dt{font:600 12px 'JetBrains Mono',monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.03em;padding-top:3px}
+.site .row dd{margin:0;color:var(--ink2)}
+.verdict{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.vd{font:700 11.5px 'JetBrains Mono',monospace;border-radius:6px;padding:3px 8px;border:1.5px solid var(--line);color:var(--ink2)}
+.vd.y{border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+.vd.m{border-color:var(--memink);color:var(--memink);background:var(--mem)}
+.vd.n{border-style:dashed;color:var(--mute)}
+.math{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:12px 0}
+.math .mn{font-weight:800;font-size:14.5px;margin:0 0 2px;color:var(--ink)}
+.math .f{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.math dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:6px 0 4px;font-size:14px;color:var(--ink2)}
+.math dd{margin:0}
+.math .ex{font:600 11px 'JetBrains Mono',monospace;color:var(--mute);margin:6px 0 0}
+.katex-display{margin:.35em 0!important}
+pre.code{font:600 13.5px/1.5 'JetBrains Mono',ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;overflow-x:auto;white-space:pre-wrap}
+table.t{border-collapse:collapse;width:100%;font-size:14.5px;margin:10px 0 18px;background:var(--paper);border-radius:10px;overflow:hidden}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+table.t th{font:700 11.5px 'JetBrains Mono',monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.03em;background:var(--bg)}
+table.t td.n{font:600 13px 'JetBrains Mono',monospace;white-space:nowrap}
+.tw{overflow-x:auto}
+ol.refs{padding-left:22px;font-size:14.5px;color:var(--ink2)}
+ol.refs li{margin-bottom:6px}
+.sw{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.sw button{border:1.5px solid var(--line);background:var(--paper);border-radius:8px;padding:6px 12px;font-weight:700;font-size:14px;min-height:38px}
+.sw button.on{border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+svg text{font-family:Inter,system-ui,sans-serif}
+svg .mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+svg .site-dot{cursor:pointer}
+svg .site-dot:hover circle{stroke-width:3}
+svg.dim .nosurv{opacity:.22}
+.plan li{margin-bottom:8px;color:var(--ink2)}
+/* Ask */
+.askbtn{position:fixed;right:18px;bottom:18px;z-index:9;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;font-weight:800;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.ask{position:fixed;right:18px;bottom:18px;z-index:10;width:min(440px,calc(100% - 24px));max-height:min(640px,calc(100% - 36px));display:flex;flex-direction:column;background:var(--paper);border:1.5px solid var(--ink);border-radius:14px;overflow:hidden}
+.ask header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+.ask header b{font-size:15px}
+.ask .th{flex:1;overflow:auto;padding:10px 14px;font-size:15px}
+.ask .uq{font-weight:700;margin:10px 0 4px;color:var(--ink)}
+.ask .an p{margin:0 0 8px;color:var(--ink2)}
+.ask .an ul{margin:0 0 8px;padding-left:20px;color:var(--ink2)}
+.ask .cap{color:var(--mute);font-size:13.5px}
+.ask form{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}
+.ask textarea{flex:1;resize:none;font:inherit;font-size:15px;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--bg);color:var(--ink);min-height:44px;max-height:120px}
+.ask button.s{border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:9px;padding:0 12px;font-weight:800}
+.ask button.g{border:1.5px solid var(--line);background:var(--paper);border-radius:9px;padding:0 10px;font-weight:700}
+.ask .err{color:var(--red);font-size:13.5px;margin:0 14px 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 10px;font-size:13px}
+@media (max-width:640px){
+  body{font-size:16px}
+  .site .row{grid-template-columns:1fr}
+  .site .row dt{padding-top:0}
+  .take{font-size:16.5px}
+}
+</style>
+</head>
+<body>
+<nav class="toc" aria-label="Contents"><div class="in" id="toc">
+  <a href="#q">01 Question</a><a href="#meaning">02 What identity is</a><a href="#map">03 The map</a><a href="#sites">04 Seven sites</a><a href="#tests">05 Tests</a><a href="#readout">06 Read it out</a><a href="#train">07 Train + re-feed</a><a href="#measure">08 Measure</a><a href="#q3">09 Qwen3-VL</a><a href="#plan">10 Plan</a><a href="#refs">Sources</a>
+</div></nav>
+<div class="wrap">
+<header class="hero">
+  <p class="eyebrow">Qwen2.5-VL-3B · with Qwen3-VL-4B notes · for referring multi-object tracking</p>
+  <h1>Where does a track's identity live, and how do we get it out and back in?</h1>
+  <p>Companion to the <a href="https://claude.ai/artifact/VJsGvtUG8ueBaEFPcgfy7N">3D model</a> and the <a href="https://claude.ai/artifact/8mKwTzQg3ztbzzFaPBJpYn">model lab</a>. Every claim carries a tag: <span class="tag src">FROM SOURCE [n]</span> a paper in the list at the end, <span class="tag">COMPUTED</span> arithmetic from the released config, <span class="tag">STANDARD</span> textbook knowledge, <span class="tag">ILLUSTRATIVE</span> an invented example, <span class="tag nf">NOT FIXED YET</span> a hypothesis or a suggestion.</p>
+</header>
+
+<!-- 01 -->
+<section id="q" style="border-top:0;margin-top:0">
+  <span class="num">01</span><h2>The question, on one clip</h2>
+  <p>Take the street clip from the 3D model's zoom deck: 10 seconds, 2 frames per second, 10 slices. The red car drives right; a bus passes in front of it from about 5.2 s to 6.9 s; then the car is back. A tracker has to say the car after the bus is still <b>Object 1</b>. Now make it harder: wipe the KV cache between slice 7 and slice 8, as a long-video system must do sooner or later. What, inside or around Qwen, can still know which car is Object 1?</p>
+  <figure class="wide">
+    <svg viewBox="0 0 1000 214" role="img" aria-label="Timeline of 10 slices: the red car is visible in slices 0 to 4, partly hidden in 5, hidden in 6, back from 7; a KV reset cuts between slices 7 and 8; the label Object 1 must survive both">
+      <text x="20" y="26" font-size="14" font-weight="800" fill="currentColor" style="fill:var(--ink)">10 slices (2 frames each, 1 s apart)</text>
+      <g id="tl"></g>
+      <line x1="785" y1="34" x2="785" y2="190" stroke="var(--red)" stroke-width="2.5" stroke-dasharray="7 5"/>
+      <text x="790" y="30" font-size="13" font-weight="800" fill="var(--red)">KV reset · cache wiped</text>
+      <text x="20" y="206" font-size="12.5" class="mono" fill="var(--mute)">ILLUSTRATIVE clip drawn by the 3D model · occlusion and reset positions are this page's example</text>
+    </svg>
+  </figure>
+  <div class="take">Nothing in Qwen2.5-VL is built to hold an object's identity. If identity exists, it is a pattern spread over up to seven places. Five of them die with the KV cache; only the written answer, if you feed it back, and an outside memory survive a reset.</div>
+</section>
+
+<!-- 02 -->
+<section id="meaning">
+  <span class="num">02</span><h2>What "identity" has to mean</h2>
+  <p>Before looking for identity in the network, pin down what a tracker needs. Four different things get called identity, and they live in different places:</p>
+  <div class="grid4">
+    <div class="card"><p class="k">A · APPEARANCE</p><h4>What it looks like</h4><p>Colour, shape, make. Easy for a vision encoder, useless for two identical cars.</p></div>
+    <div class="card"><p class="k">B · STATE</p><h4>Where it is, how it moves</h4><p>Box and velocity. The only thing that separates identical objects.</p></div>
+    <div class="card"><p class="k">C · HANDLE</p><h4>The label we attach</h4><p>"Object 1" is arbitrary. What matters is that it stays on the same object.</p></div>
+    <div class="card"><p class="k">D · REFERENT</p><h4>Does it match the query?</h4><p>"The red car" decides which objects to report, not which is which.</p></div>
+  </div>
+  <p>Tracking is the job of keeping <b>C</b> attached to the same <b>A + B</b> over time. Written as an assignment problem: at each new slice, match the current observations to the remembered tracks so that the total similarity is as high as possible. <span class="tag">STANDARD</span></p>
+  <div class="math"><p class="mn">Association as assignment</p><div class="f" data-f="assign"></div>
+    <dl><dt><span data-ti="o_{t,i}"></span></dt><dd>observation i at slice t (its appearance a and box centre c)</dd><dt><span data-ti="m_k"></span></dt><dd>what is remembered about track k</dd><dt><span data-ti="\pi"></span></dt><dd>an assignment of observations to tracks (or to "new track")</dd><dt><span data-ti="s"></span></dt><dd>a similarity, for example the mix below</dd></dl>
+    <p class="ex">ILLUSTRATIVE SIMILARITY</p><div class="f" data-f="assign_ex"></div></div>
+  <p>Keep this formula in mind: every site below is a candidate for where Qwen keeps <span data-ti="m_k"></span>, and every method in sections 06–07 is a way to make <span data-ti="m_k"></span> outlive the KV cache.</p>
+</section>
+
+<!-- 03 -->
+<section id="map">
+  <span class="num">03</span><h2>The map: seven places identity could live</h2>
+  <p>The same route as the 3D model, compressed. Tap a numbered site to jump to its card. The switch dims everything that is lost when the KV cache is wiped.</p>
+  <div class="sw"><button id="survbtn" aria-pressed="false">Show what survives a KV reset</button></div>
+  <figure class="wide">
+    <svg id="mapsvg" viewBox="0 0 1000 420" role="img" aria-label="Pipeline map with seven candidate identity sites: S1 vision encoder patch features, S2 merger tokens, S3 decoder residual stream, S4 KV cache, S5 attention links, S6 written ID text, S7 external memory">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink2)"/></marker>
+        <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--memink)"/></marker></defs>
+      <text x="20" y="30" font-size="13" class="mono" fill="var(--mute)">VISION SIDE · per slice, never across slices</text>
+      <text x="470" y="30" font-size="13" class="mono" fill="var(--mute)">LANGUAGE SIDE · causal, slices meet here</text>
+      <g class="nosurv">
+        <rect x="20" y="130" width="80" height="70" rx="8" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/><text x="60" y="160" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">frames</text><text x="60" y="178" text-anchor="middle" font-size="11" class="mono" fill="var(--mute)">20 kept</text>
+        <rect x="130" y="110" width="140" height="110" rx="8" fill="var(--vis)" stroke="var(--ink)" stroke-width="1.5"/><text x="200" y="152" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">ViT × 32</text><text x="200" y="171" text-anchor="middle" font-size="11" class="mono" fill="var(--mute)">11,960 × 1,280</text><text x="200" y="188" text-anchor="middle" font-size="11" class="mono" fill="var(--mute)">windows + 4 full</text>
+        <rect x="300" y="130" width="74" height="70" rx="8" fill="var(--vis)" stroke="var(--ink)" stroke-width="1.5"/><text x="337" y="160" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">merger</text><text x="337" y="178" text-anchor="middle" font-size="11" class="mono" fill="var(--mute)">2,990</text>
+        <rect x="400" y="130" width="58" height="70" rx="8" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/><text x="429" y="160" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">splice</text><text x="429" y="178" text-anchor="middle" font-size="11" class="mono" fill="var(--mute)">3,025</text>
+        <rect x="484" y="110" width="94" height="110" rx="8" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/><text x="531" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">layers</text><text x="531" y="167" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">1–12</text>
+        <rect x="586" y="110" width="94" height="110" rx="8" fill="var(--accbg)" stroke="var(--acc)" stroke-width="1.8"/><text x="633" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">layers</text><text x="633" y="167" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">13–24</text>
+        <rect x="688" y="110" width="94" height="110" rx="8" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/><text x="735" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">layers</text><text x="735" y="167" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">25–36</text>
+        <text x="633" y="240" text-anchor="middle" font-size="11" class="mono" fill="var(--mute)">(early / middle / late: an illustrative split)</text>
+        <rect x="484" y="262" width="298" height="52" rx="8" fill="var(--mem)" stroke="var(--memink)" stroke-width="1.5"/><text x="633" y="286" text-anchor="middle" font-size="13" font-weight="800" fill="var(--memink)">KV cache · 36 layers of K, V</text><text x="633" y="303" text-anchor="middle" font-size="11" class="mono" fill="var(--memink)">keys pre-rotated · 36,864 B per token</text>
+        <path d="M520 104 C 560 60, 610 60, 650 104" fill="none" stroke="var(--acc)" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#ar)"/><path d="M560 104 C 610 48, 680 48, 730 104" fill="none" stroke="var(--acc)" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+        <text x="625" y="54" text-anchor="middle" font-size="11" class="mono" fill="var(--acc)">slice s reads slice s−1</text>
+        <line x1="100" y1="165" x2="128" y2="165" stroke="var(--ink2)" stroke-width="1.5" marker-end="url(#ar)"/><line x1="270" y1="165" x2="298" y2="165" stroke="var(--ink2)" stroke-width="1.5" marker-end="url(#ar)"/><line x1="374" y1="165" x2="398" y2="165" stroke="var(--ink2)" stroke-width="1.5" marker-end="url(#ar)"/><line x1="458" y1="165" x2="482" y2="165" stroke="var(--ink2)" stroke-width="1.5" marker-end="url(#ar)"/>
+        <line x1="633" y1="222" x2="633" y2="260" stroke="var(--memink)" stroke-width="1.5" marker-end="url(#arA)"/>
+      </g>
+      <rect x="810" y="120" width="170" height="90" rx="8" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/><text x="895" y="146" text-anchor="middle" font-size="13" font-weight="800" fill="var(--ink)">answer text</text><text x="895" y="166" text-anchor="middle" font-size="11" class="mono" fill="var(--ink2)">Object 1: Frame 1:</text><text x="895" y="182" text-anchor="middle" font-size="11" class="mono" fill="var(--ink2)">[120, 102, 294, 236] …</text>
+      <line x1="782" y1="165" x2="808" y2="165" stroke="var(--ink2)" stroke-width="1.5" marker-end="url(#ar)"/>
+      <rect x="810" y="300" width="170" height="78" rx="8" fill="var(--mem)" stroke="var(--memink)" stroke-width="2"/><text x="895" y="326" text-anchor="middle" font-size="13" font-weight="800" fill="var(--memink)">outside memory</text><text x="895" y="345" text-anchor="middle" font-size="11" class="mono" fill="var(--memink)">slots: look·box·time</text><text x="895" y="362" text-anchor="middle" font-size="11" class="mono" fill="var(--memink)">survives any reset</text>
+      <line x1="895" y1="212" x2="895" y2="298" stroke="var(--memink)" stroke-width="1.8" marker-end="url(#arA)"/><text x="904" y="258" font-size="11" class="mono" fill="var(--memink)">write</text>
+      <path d="M810 352 C 600 400, 450 380, 429 204" fill="none" stroke="var(--memink)" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#arA)"/><text x="560" y="392" font-size="11" class="mono" fill="var(--memink)">read back in, before the video (sec. 07)</text>
+      <g id="dots"></g>
+    </svg>
+    <figcaption>Blue arcs: the decoder is the first place where two slices meet (causal attention). Amber: what can outlive the cache. Layer ranges are a schematic split, not a measured one.</figcaption>
+  </figure>
+</section>
+
+<!-- 04 -->
+<section id="sites">
+  <span class="num">04</span><h2>The seven sites, one by one</h2>
+  <p>For each site: what identity would look like there, what papers have actually found, what Qwen2.5-VL's wiring allows, and the cleanest test. The verdict chips say whether the site can hold appearance, whether it can link two slices, and whether it survives a KV reset.</p>
+
+  <article class="site" id="S1"><h3><span class="sn">S1</span>Vision-encoder patch features (inside one slice)</h3>
+    <dl class="row"><dt>What it would look like</dt><dd>Each patch vector holds "what" (appearance) plus a small binding part that says which other patches belong to the same object.</dd>
+    <dt>What is known</dt><dd>Whether two patches belong to the same object can be read from ViT patch pairs with a quadratic probe: 90.2% accuracy on DINOv2-Large against a 72.6% baseline, strongest in the middle layers, clear in CLIP and supervised ViTs, weak in MAE. Mid layers even separate two identical cars, using position; later layers merge same-class objects as positional information fades <span class="tag src"><a href="#r2">FROM SOURCE [2]</a></span>. Instance separation shows up more in attention routing than in token content: patches of one object read from a shared "attention address", and grouping by the query component separates same-category instances far better than final-layer features do (FG-ARI 0.615 vs 0.289) <span class="tag src"><a href="#r3">[3]</a></span>. In VLMs the vision encoder is the dominant source of spatial binding information <span class="tag src"><a href="#r4">[4]</a></span>.</dd>
+    <dt>In Qwen2.5-VL</dt><dd>The ViT never attends across slices (attention restarts at every slice boundary), so whatever binding it has stays within one pair of frames. It can give an appearance code, recomputed from pixels whenever the object is seen again, but it cannot link two slices. <span class="tag">FROM CODE (lab, deck P8)</span></dd>
+    <dt>Cleanest test</dt><dd>The same-object probe of section 05 (E1) on vision-block outputs: pairs from the same slice as a sanity check, pairs from different slices to show it fails across time, especially for look-alike objects.</dd></dl>
+    <div class="verdict"><span class="vd y">appearance ✓</span><span class="vd y">within-slice binding: likely</span><span class="vd n">links slices ✗</span><span class="vd n">survives reset: recomputed, not kept</span></div>
+  </article>
+
+  <article class="site" id="S2"><h3><span class="sn">S2</span>Merger tokens: the 2,990 video vectors</h3>
+    <dl class="row"><dt>What it would look like</dt><dd>The one to four tokens covering the car in each slice carry its appearance into the language model's 2,048-number space.</dd>
+    <dt>What is known</dt><dd>In LLaVA-1.5, object information is localised on the object's own visual tokens: replacing those tokens (plus a 1-token border) drops object identification by 71.8% and VQA accuracy by 86.7%. Answer tokens read those object tokens directly in middle-to-late layers, and late layers make about a quarter of object tokens decode to their class word through the output head <span class="tag src"><a href="#r5">[5]</a></span>.</dd>
+    <dt>In Qwen2.5-VL</dt><dd>Our car's 2×2 block in slice 4 becomes video token 1,389 (sequence position 1,404). Still one slice at a time: these vectors know nothing about other slices yet. <span class="tag">COMPUTED (deck B1)</span></dd>
+    <dt>Cleanest test</dt><dd>Nearest-neighbour re-identification across slices with cosine similarity on merger outputs: a pure appearance baseline that the decoder sites must beat.</dd></dl>
+    <div class="verdict"><span class="vd y">appearance ✓</span><span class="vd n">links slices ✗</span><span class="vd n">survives reset ✗</span></div>
+  </article>
+
+  <article class="site" id="S3"><h3><span class="sn">S3</span>Decoder residual stream at the object's tokens (middle layers)</h3>
+    <dl class="row"><dt>What it would look like</dt><dd>From decoder layer 1 on, the car's tokens in slice s can read slices 0…s−1. A binding vector, an abstract tag added to the car's tokens in every slice, would make "same car" a direction you can probe and steer.</dd>
+    <dt>What is known</dt><dd>Language models bind entities to attributes with binding-ID vectors <span class="tag src"><a href="#r6">[6]</a></span>. In a VLM (LLaVA-OneVision-7B), an object's image tokens and its text reference share a binding ID, and adding a mean binding vector flips answers almost every time <span class="tag src"><a href="#r7">[7]</a></span>. VLMs linearly bind spatial IDs, and in video temporal IDs, to the objects' text tokens in early-to-middle layers; steering with them swaps the model's belief (64.4% median, against 29.5% for random vectors) <span class="tag src"><a href="#r8">[8]</a></span>. A single token can hold a current-entity slot and a separate prior-entity slot, and only the current slot is used for retrieval <span class="tag src"><a href="#r9">[9]</a></span>. None of these studied tracking across video slices: that is the open question. <span class="tag nf">NOT FIXED YET</span></dd>
+    <dt>In Qwen2.5-VL</dt><dd>Causal attention: the car token at position 1,404 can read positions 0–1,404 (system prompt, slices 0–3 and the earlier part of slice 4). MRoPE gives every token (t, h, w), so "same content, nearby (h, w), later t" is available to attention. <span class="tag">COMPUTED (deck B5, B6)</span></dd>
+    <dt>Cleanest test</dt><dd>E1 (cross-slice probe, per layer) and E3 (swap two cars' vectors at one layer and see whether their IDs swap).</dd></dl>
+    <div class="verdict"><span class="vd y">appearance ✓</span><span class="vd y">links slices: first place it can</span><span class="vd n">survives reset ✗</span></div>
+  </article>
+
+  <article class="site" id="S4"><h3><span class="sn">S4</span>The KV cache entries of the object's tokens</h3>
+    <dl class="row"><dt>What it would look like</dt><dd>This is what later tokens actually read. Each layer stores, for every token, a key (rotated by its (t, h, w)) and a value. Identity as an address: a later query that matches the car's keys pulls the car's values.</dd>
+    <dt>What is known</dt><dd>Streaming-video systems already treat the KV cache as a layered memory and keep a slimmed cache to answer later questions <span class="tag src"><a href="#r11">[11]</a></span>. Cached keys can be moved to new positions without recomputing them: one paper keeps the cache of surviving video segments in Qwen2.5-VL and rotates each segment's keys by a single offset on all three MRoPE axes <span class="tag src"><a href="#r10">[10]</a></span>.</dd>
+    <dt>In Qwen2.5-VL</dt><dd>36,864 bytes per token. Four tokens covering the car in one slice is 147,456 bytes (144 KiB) across 36 layers; in Qwen3-VL-4B, with 8 KV heads, the same four tokens are 576 KiB. <span class="tag">COMPUTED</span></dd>
+    <dt>Cleanest test</dt><dd>E4: after the occlusion, swap the re-appearing car's cached K, V (all layers) with another car's. If the printed ID follows the transplanted KV, identity was being read from S4.</dd></dl>
+    <div class="verdict"><span class="vd y">appearance ✓</span><span class="vd y">links slices ✓ (it is the read path)</span><span class="vd m">survives reset only if saved (→ S7)</span></div>
+  </article>
+
+  <article class="site" id="S5"><h3><span class="sn">S5</span>Attention links: identity as a relation</h3>
+    <dl class="row"><dt>What it would look like</dt><dd>Not a vector but a link: particular heads whose queries from the car's tokens in slice s land on the same car's tokens in slice s−1 — "tracking heads".</dd>
+    <dt>What is known</dt><dd>In ViTs, editing the query component of selected heads moves an object's attention address to another individual, which is causal evidence that routing carries instance identity <span class="tag src"><a href="#r3">[3]</a></span>. In VLMs, answer tokens extract object information by attending to the object's tokens directly <span class="tag src"><a href="#r5">[5]</a></span>.</dd>
+    <dt>In Qwen2.5-VL</dt><dd>16 query heads per layer share 2 KV heads, so a candidate tracking head reads one of only two key spaces per layer. The real-tensors notebook already records attention from answer tokens to each slice; video-to-video attention is a small extension. <span class="tag">FROM CONFIG</span> <span class="tag nf">NOT FIXED YET</span></dd>
+    <dt>Cleanest test</dt><dd>E2: per-head tracking accuracy (formula below).</dd></dl>
+    <div class="verdict"><span class="vd y">links slices ✓</span><span class="vd n">survives reset ✗</span></div>
+  </article>
+
+  <article class="site" id="S6"><h3><span class="sn">S6</span>The written ID in the answer</h3>
+    <dl class="row"><dt>What it would look like</dt><dd>"Object 1: Frame 1: [x1, y1, x2, y2], Frame 2: …" makes identity an explicit symbol. Later tokens keep it consistent by copying from the earlier "Object 1" tokens and their boxes.</dd>
+    <dt>What is known</dt><dd>STORM, built on STORM-Bench, uses exactly this format: it grounds every referred object in the first frame, then tracks each one, writing an empty box when the object is not visible. Long videos are split into clips and stitched by feeding the previous clip's predicted boxes into the next clip's prompt, which is a textual memory across a reset. On STORM-Bench it reports 66.7 HOTA, 78.3 IDF1 and 183 identity switches, against 37.9 HOTA and 2,767 switches for Qwen2.5-VL with an OC-SORT linker <span class="tag src"><a href="#r1">[1]</a></span>.</dd>
+    <dt>In Qwen2.5-VL</dt><dd>Digits are single tokens: the box [120, 102, 294, 236] is 20 tokens, and 25 with its "Frame 2: " label, per object per frame. The written history grows with time and with the number of objects. <span class="tag">COMPUTED with the Qwen2 tokenizer</span></dd>
+    <dt>Cleanest test</dt><dd>Corrupt the written history (swap two objects' last boxes in the text) and see whose ID the next frame follows: text or pixels.</dd></dl>
+    <div class="verdict"><span class="vd y">links slices ✓ (as text)</span><span class="vd m">survives reset ✓ if you re-feed it</span><span class="vd n">appearance ✗ (boxes only)</span></div>
+  </article>
+
+  <article class="site" id="S7"><h3><span class="sn">S7</span>Outside the model: written identity slots</h3>
+    <dl class="row"><dt>What it would look like</dt><dd>A small store, one slot per track: an appearance vector, the last box, the last time seen, and the handle. Written by the model, read back after any reset.</dd>
+    <dt>What is known</dt><dd>SAM 2 tracks with a streaming memory <span class="tag src"><a href="#r12">[12]</a></span>. MeMOTR feeds earlier frames into each track embedding through a memory-attention layer, keeping it consistent over time <span class="tag src"><a href="#r13">[13]</a></span>; MOTR carries one track query per object from frame to frame <span class="tag src"><a href="#r14">[14]</a></span>. MOTIP treats association as in-context ID prediction with a learnable dictionary of ID embeddings that are randomly assigned per video, plus training with random occlusions and ID switches <span class="tag src"><a href="#r15">[15]</a></span>. DeepSORT associates by nearest neighbour in a learned appearance space <span class="tag src"><a href="#r16">[16]</a></span>. Long text contexts can be compressed into a few learned tokens (gist tokens) or memory slots that an LLM reads back <span class="tag src"><a href="#r19">[19]</a> <a href="#r20">[20]</a></span>.</dd>
+    <dt>Why it matters here</dt><dd>This is the only site that survives a reset by construction, which makes it the natural home for an identity-aware memory beyond the KV cache.</dd></dl>
+    <div class="verdict"><span class="vd y">appearance ✓ (if you store it)</span><span class="vd y">links slices ✓</span><span class="vd m">survives reset ✓</span></div>
+  </article>
+</section>
+
+<!-- 05 -->
+<section id="tests">
+  <span class="num">05</span><h2>Tests: finding out which sites are real</h2>
+  <p>All of these run on a frozen Qwen2.5-VL-3B with the real-tensors notebook's hooks and STORM-Bench ground truth. One rule shapes all of them: <b>track IDs are arbitrary per video</b>. "Object 1" in one video has nothing to do with "Object 1" in another, so a probe that predicts the absolute ID would only learn appearance. The tests must be relational: same track or not, follows or not. <span class="tag">STANDARD reasoning</span></p>
+
+  <h3>First, which tokens belong to which object</h3>
+  <div class="math"><p class="mn">Token-to-object mask (centre rule)</p><div class="f" data-f="mask"></div>
+    <dl><dt><span data-ti="(s,R,C)"></span></dt><dd>video token: slice, block row, block column (one 28×28 px cell)</dd><dt><span data-ti="b_k(\cdot)"></span></dt><dd>object k's ground-truth box in a kept frame, in resized pixels</dd><dt><span data-ti="M_k^{(s)}"></span></dt><dd>object k's tokens in slice s</dd></dl>
+    <p class="ex">COMPUTED (the 3D model's clip)</p><div class="f" data-f="mask_ex"></div></div>
+
+  <h3>E1 · Same-track probe across slices</h3>
+  <p>Collect pairs of object tokens from different slices; label them 1 if they belong to the same track. Fit a low-rank quadratic probe at every layer, from the vision blocks through all 36 decoder layers. The quadratic form is the same shape as an attention score, which is why it suits binding signals <span class="tag src"><a href="#r2">[2]</a></span>.</p>
+  <div class="math"><p class="mn">Quadratic same-object probe</p><div class="f" data-f="probe"></div>
+    <dl><dt><span data-ti="h_i^{(\ell)}"></span></dt><dd>token i's vector after layer ℓ</dd><dt><span data-ti="W_1,W_2\in\mathbb R^{r\times d}"></span></dt><dd>small learned projections (rank r ≪ d)</dd><dt><span data-ti="y_{ij}"></span></dt><dd>1 if i and j are the same track</dd></dl>
+    <p class="ex">TRAINING LOSS</p><div class="f" data-f="probe_loss"></div></div>
+  <p><b>What would count as evidence for S3.</b> At the merger the probe can only use appearance, so it should fail on look-alike pairs. If accuracy on look-alikes rises above chance in the middle decoder layers, the decoder is binding across slices. Run on look-alike pairs, crossing tracks and occlusions separately. <span class="tag nf">NOT FIXED YET (prediction)</span></p>
+
+  <h3>E2 · Tracking heads</h3>
+  <div class="math"><p class="mn">Per-head tracking accuracy</p><div class="f" data-f="head"></div>
+    <dl><dt><span data-ti="Q"></span></dt><dd>object tokens in slice s whose object is also visible in slice s−1</dd><dt><span data-ti="\alpha^{(\ell,h)}_{ij}"></span></dt><dd>attention weight of head h in layer ℓ from token i to token j</dd><dt><span data-ti="\mathcal S_{s-1},\ \mathcal T(i)"></span></dt><dd>tokens of slice s−1; tokens of i's own track</dd></dl>
+    <p class="ex">CHANCE LEVEL (ILLUSTRATIVE)</p><div class="f" data-f="head_ex"></div></div>
+
+  <h3>E3 · Swap two cars inside the network</h3>
+  <p>The causal test. Take two objects A and B in slice s, swap their token vectors at layer ℓ, let the model continue, and read which ID it prints for each. If the IDs swap only when you patch at certain layers, those layers carry identity <span class="tag src"><a href="#r6">[6]</a> <a href="#r7">[7]</a></span>.</p>
+  <div class="math"><p class="mn">Identity swap rate</p><div class="f" data-f="swap"></div>
+    <dl><dt><span data-ti="h^{(\ell)}_{A}\leftrightarrow h^{(\ell)}_{B}"></span></dt><dd>exchange the residual vectors of A's and B's tokens at layer ℓ (same number of tokens; pad by nearest cell)</dd></dl></div>
+
+  <h3>E4 · Transplant the cache</h3>
+  <p>After the bus passes, copy the re-appearing car's cached keys and values (all layers) from a run where that position held a different car. If the printed ID follows the transplanted entries, S4 is carrying identity. Because keys are stored already rotated, transplant between identical positions only, or re-rotate (section 07, O4). <span class="tag">STANDARD</span></p>
+
+  <h3>E5 · Logit lens on object tokens</h3>
+  <div class="math"><p class="mn">Logit lens</p><div class="f" data-f="lens"></div>
+    <dl><dt><span data-ti="E"></span></dt><dd>the tied 151,936 × 2,048 embedding table (deck B3)</dd></dl>
+    <p class="ex">WHAT TO LOOK FOR</p><div class="f" data-f="lens_ex"></div></div>
+  <p>Object tokens drift towards their class word in late layers <span class="tag src"><a href="#r5">[5]</a></span>. Whether they ever drift towards the handle ("1", "Object") is an open, cheap question. <span class="tag nf">NOT FIXED YET</span></p>
+</section>
+
+<!-- 06 -->
+<section id="readout">
+  <span class="num">06</span><h2>Read it out of a frozen model</h2>
+  <p>Once the tests point at a layer ℓ*, these four read-outs turn the site into something you can store. They are ordered from cheapest to richest.</p>
+  <div class="tw"><table class="t">
+    <thead><tr><th>Read-out</th><th>What you keep per object per slice</th><th>Size (bf16)</th><th>Training</th></tr></thead>
+    <tbody>
+      <tr><td><b>X1</b> pooled state at ℓ*</td><td>mean of its tokens' vectors</td><td class="n">2,048 × 2 B = 4 KiB</td><td>none</td></tr>
+      <tr><td><b>X2</b> identity head</td><td>a small projection of X1, trained so same-track vectors are close</td><td class="n">256 × 2 B = 0.5 KiB</td><td>contrastive head only</td></tr>
+      <tr><td><b>X3</b> query tokens</td><td>hidden state of a learned query token appended after the video (one per object), like a track query or an object pointer <span class="tag src"><a href="#r14">[14]</a> <a href="#r12">[12]</a></span></td><td class="n">2,048 × 2 B = 4 KiB</td><td>light fine-tuning</td></tr>
+      <tr><td><b>X4</b> KV snapshot</td><td>the object's cached K, V in all 36 layers</td><td class="n">≈ 144 KiB (4 tokens)</td><td>none</td></tr>
+    </tbody></table></div>
+  <div class="math"><p class="mn">X1 · pooled object state</p><div class="f" data-f="pool"></div>
+    <dl><dt><span data-ti="M_k^{(s)}"></span></dt><dd>object k's tokens in slice s (centre rule above)</dd><dt><span data-ti="\ell^\ast"></span></dt><dd>the layer where E1 and E3 peak</dd></dl></div>
+  <div class="math"><p class="mn">X2 · contrastive identity loss (InfoNCE)</p><div class="f" data-f="nce"></div>
+    <dl><dt><span data-ti="g"></span></dt><dd>a small MLP from 2,048 to 256 numbers, output normalised</dd><dt><span data-ti="a,\,p"></span></dt><dd>the same track in two different slices (anchor, positive)</dd><dt><span data-ti="\mathcal N"></span></dt><dd>other tracks, especially look-alikes and neighbours</dd><dt><span data-ti="\tau"></span></dt><dd>temperature, e.g. 0.07</dd></dl>
+    <p class="ex">ILLUSTRATIVE</p><div class="f" data-f="nce_ex"></div></div>
+</section>
+
+<!-- 07 -->
+<section id="train">
+  <span class="num">07</span><h2>Train the model to output identity, and feed it back after a reset</h2>
+  <p>Reading identity out is half the job. For a long video, the model has to write something about each track before the cache is wiped and take it back in afterwards. Three ways to bring it back, from cheapest to most exact:</p>
+  <figure class="wide">
+    <svg viewBox="0 0 1000 330" role="img" aria-label="Three lanes for re-feeding identity after a KV reset: text memory, identity vectors as soft tokens, and a KV snapshot re-rotated into the new cache">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink2)"/></marker></defs>
+      <line x1="500" y1="18" x2="500" y2="316" stroke="var(--red)" stroke-width="2.5" stroke-dasharray="7 5"/><text x="508" y="30" font-size="12.5" font-weight="800" fill="var(--red)">KV reset</text>
+      <g id="lanes"></g>
+    </svg>
+    <figcaption>All three put the memory before the new video tokens. Under the causal mask, only what comes earlier can be read: put it after the video and the video tokens never see it (deck B6).</figcaption>
+  </figure>
+
+  <h3>O1 · Text memory (works today)</h3>
+  <p>Before the reset, have the model write a short track summary; after it, start the prompt with that text, then the new video. STORM already stitches clips this way with boxes <span class="tag src"><a href="#r1">[1]</a></span>. Cheap and debuggable, but it keeps only state and a few words of appearance.</p>
+  <div class="math"><p class="mn">Example memory prompt</p><pre class="code">Memory: Object 1 = red hatchback, last seen 4.73 s
+        at [263, 214, 355, 255], moving right.</pre><p class="ex">ILLUSTRATIVE</p></div>
+
+  <h3>O2 · Identity tokens in the vocabulary</h3>
+  <p>Add K new tokens <code>&lt;|obj_1|&gt; … &lt;|obj_K|&gt;</code> as rows of the embedding table and train the model to write them instead of "Object 1". Assign them randomly per video, as MOTIP does with its ID dictionary, so they become labels rather than memorised instances <span class="tag src"><a href="#r15">[15]</a></span>. On their own they carry no appearance; combine with O3. <span class="tag nf">NOT FIXED YET</span></p>
+
+  <h3>O3 · Identity vectors as soft tokens (embedding in, embedding out)</h3>
+  <p>After each object's box, the model writes a special token; that token's hidden state goes through the X2 head to a 256-number identity vector that you store. This is the "embedding as output" pattern LISA uses for masks with its &lt;SEG&gt; token and Sa2VA uses to drive SAM 2 <span class="tag src"><a href="#r17">[17]</a> <a href="#r18">[18]</a></span>. After a reset, a projector turns each stored vector back into one input vector, placed before the video:</p>
+  <div class="math"><p class="mn">Re-ingestion projector</p><div class="f" data-f="soft"></div>
+    <dl><dt><span data-ti="e_k"></span></dt><dd>stored identity vector of track k (256 numbers)</dd><dt><span data-ti="P"></span></dt><dd>learned; 2,048 rows for Qwen2.5-VL-3B, 2,560 for Qwen3-VL-4B</dd></dl></div>
+  <div class="math"><p class="mn">Training objective</p><div class="f" data-f="total"></div>
+    <dl><dt><span data-ti="\mathcal L_{\mathrm{LM}}"></span></dt><dd>the usual next-token loss on boxes and handles</dd><dt><span data-ti="\lambda"></span></dt><dd>weight of the identity loss, e.g. 0.1</dd></dl></div>
+
+  <h3>O4 · KV snapshot, re-rotated</h3>
+  <p>Keep the object's cached keys and values (X4) and insert them into the new cache. Keys are stored already rotated by their (t, h, w), so moving them to new positions is one more rotation: rotations add up <span class="tag">STANDARD</span>, and one paper does exactly this for surviving video segments in Qwen2.5-VL <span class="tag src"><a href="#r10">[10]</a></span>.</p>
+  <div class="math"><p class="mn">Re-rotating a cached key</p><div class="f" data-f="rot"></div>
+    <dl><dt><span data-ti="\tilde k"></span></dt><dd>cached key (already rotated at its old position)</dd><dt><span data-ti="\Delta\mathrm{pos}"></span></dt><dd>new minus old (t, h, w); <span data-ti="a(j)"></span> picks the axis of rotation pair j (16 t, 24 h, 24 w)</dd><dt><span data-ti="\omega_j"></span></dt><dd>pair j's frequency, (10⁶)^(−j/64)</dd></dl>
+    <p class="ex">ILLUSTRATIVE (pair 0; the car's token re-inserted at t = 13 instead of t = 23)</p><div class="f" data-f="rot_ex"></div></div>
+
+  <h3>O5 · A training recipe that rehearses resets</h3>
+  <ul class="plan">
+    <li><b>Cut the context on purpose.</b> During fine-tuning, pick a random cut point, drop everything before it, insert the memory (O1, O3 or O4), and put the loss on the IDs after the cut. The model learns to rely on the memory. <span class="tag nf">NOT FIXED YET</span></li>
+    <li><b>Make occlusion common.</b> Randomly hide objects for a few slices and randomly swap IDs in the history, as MOTIP's trajectory augmentation does <span class="tag src"><a href="#r15">[15]</a></span>.</li>
+    <li><b>Then RL, if you want a budget.</b> Let a policy choose what to keep per track (text, vector or KV) under a byte budget, rewarded for identity consistency. This is your existing idea of keeping each track's KV representations and dropping the rest. <span class="tag nf">NOT FIXED YET</span></li>
+  </ul>
+  <div class="math"><p class="mn">Keep-or-drop reward (one option)</p><div class="f" data-f="rl"></div>
+    <dl><dt><span data-ti="\Delta\mathrm{IDF1}_t"></span></dt><dd>change in identity F1 after the reset at step t</dd><dt><span data-ti="\beta"></span></dt><dd>price of memory</dd></dl></div>
+</section>
+
+<!-- 08 -->
+<section id="measure">
+  <span class="num">08</span><h2>Measure what matters</h2>
+  <p>STORM-Bench already reports HOTA, AssA, IDF1, MOTA and ID switches <span class="tag src"><a href="#r1">[1]</a></span>. For a memory project, add two curves that isolate identity: ID accuracy as a function of time since the reset, and re-acquisition accuracy after an occlusion of g seconds.</p>
+  <div class="math"><p class="mn">Identity F1</p><div class="f" data-f="idf1"></div>
+    <dl><dt><span data-ti="\mathrm{IDTP}"></span></dt><dd>detections matched to the right identity</dd><dt><span data-ti="\mathrm{IDFP},\,\mathrm{IDFN}"></span></dt><dd>wrong-identity detections; missed ground-truth identities</dd></dl></div>
+  <div class="math"><p class="mn">Re-acquisition accuracy after a gap</p><div class="f" data-f="reacq"></div><p class="ex">DEFINITION FOR THIS PROJECT</p></div>
+</section>
+
+<!-- 09 -->
+<section id="q3">
+  <span class="num">09</span><h2>What changes in Qwen3-VL-4B</h2>
+  <div class="tw"><table class="t">
+    <thead><tr><th>Difference</th><th>Why it matters for identity</th></tr></thead>
+    <tbody>
+      <tr><td><b>DeepStack</b>: ViT layers 5, 11, 17 added after LLM layers 0, 1, 2 <span class="tag src"><a href="#r22">[22]</a></span></td><td>Lower-level appearance reaches the early decoder, so appearance codes there (S2–S3) should be richer; probe those layers too.</td></tr>
+      <tr><td><b>Text timestamps</b> "&lt;3.0 seconds&gt;" per slice <span class="tag src"><a href="#r22">[22]</a></span></td><td>Explicit time tokens that a track's tokens can bind to; temporal IDs <span class="tag src"><a href="#r8">[8]</a></span> may attach to them.</td></tr>
+      <tr><td><b>Interleaved MRoPE</b> [24, 20, 20] <span class="tag src"><a href="#r22">[22]</a></span></td><td>Each axis gets high and low frequencies, which changes the rotation used in O4 (axis of pair j changes).</td></tr>
+      <tr><td><b>8 KV heads</b>, 147,456 B per token <span class="tag">COMPUTED</span></td><td>KV snapshots (X4, O4) are 4× bigger: 576 KiB for a 4-token object in one slice.</td></tr>
+      <tr><td><b>32-px tokens</b> (patch 16, merge 2)</td><td>Fewer tokens per object at the same resolution: small objects may share a token with background.</td></tr>
+    </tbody></table></div>
+</section>
+
+<!-- 10 -->
+<section id="plan">
+  <span class="num">10</span><h2>A plan for the FYP <span class="tag nf">NOT FIXED YET</span></h2>
+  <ol class="plan">
+    <li><b>Probe first (frozen Qwen2.5-VL-3B, 1–2 weeks).</b> Masks from STORM-Bench boxes, then E1 and E2 on a few hundred clips with look-alikes and occlusions. Output: the layer ℓ* and a short list of tracking heads, or evidence that the decoder does not bind across slices.</li>
+    <li><b>Causal check (1 week).</b> E3 swaps at the top layers from step 1; E4 transplants after occlusions.</li>
+    <li><b>Baseline memory (Qwen3-VL-4B, your fine-tuning setup).</b> O1 text memory with the STORM output format and reset rehearsal. This is the number every fancier memory must beat.</li>
+    <li><b>Vector memory.</b> X2 head + O3 soft tokens; compare re-acquisition after gaps and post-reset ID accuracy against O1 at the same token budget.</li>
+    <li><b>KV memory + RL.</b> O4 snapshots with a keep-or-drop policy under a byte budget, if steps 1–2 showed that S4 actually carries identity.</li>
+  </ol>
+</section>
+
+<!-- sources -->
+<section id="refs">
+  <span class="num">SOURCES</span><h2>Sources</h2>
+  <p>Every link below was opened and checked on 1 December 2026, except [7], which has no arXiv version and whose page could not be opened from here. Found with alphaXiv, SciSpace, Consensus and Lacuna; summaries checked against the papers.</p>
+  <ol class="refs">
+    <li id="r1">Lu et al. 2026. <a href="https://arxiv.org/abs/2604.10527">STORM: End-to-End Referring Multi-Object Tracking in Videos</a>.</li>
+    <li id="r2">Li, Salehi, Ungar, Kording 2025 (NeurIPS). <a href="https://arxiv.org/abs/2510.24709">Does Object Binding Naturally Emerge in Large Pretrained Vision Transformers?</a></li>
+    <li id="r3">Sabri, Bilodeau, Saunier, Bouachir 2026. <a href="https://arxiv.org/abs/2611.17240">Objects as Addresses: Instance Binding in Vision Transformer Attention</a>.</li>
+    <li id="r4">Cui, Prakash, Messica, Raina, Bau, Torralba, Rott Shaham 2026. <a href="https://arxiv.org/abs/2603.22278">The Dual Mechanisms of Spatial Variable Binding in Vision-Language Models</a>.</li>
+    <li id="r5">Neo, Ong, Torr, Geva, Krueger, Barez (ICLR 2025). <a href="https://arxiv.org/abs/2410.07149">Towards Interpreting Visual Information Processing in Vision-Language Models</a>.</li>
+    <li id="r6">Feng, Steinhardt 2023. <a href="https://arxiv.org/abs/2310.17191">How do Language Models Bind Entities in Context?</a></li>
+    <li id="r7">Saravanan, Tapaswi, Gandhi 2025. Investigating Mechanisms for In-Context Vision Language Binding. CVPR 2025 Workshop on Mechanistic Interpretability for Vision (no link: page not opened).</li>
+    <li id="r8">Kang, Chen, Gkioxari, Perona (ICLR 2026). <a href="https://arxiv.org/abs/2601.12626">Linear Mechanisms for Spatiotemporal Reasoning in Vision Language Models</a>.</li>
+    <li id="r9">Bogdan, Lindsey 2026. <a href="https://arxiv.org/abs/2604.21139">Slot Machines: How LLMs Keep Track of Multiple Entities</a>.</li>
+    <li id="r10">Wang, Xu 2026. <a href="https://arxiv.org/abs/2611.18718">Editable Video Context: Mid-Context KV-Cache Reuse for Context-Managing Video LLMs</a>.</li>
+    <li id="r11"><a href="https://arxiv.org/abs/2601.14724">HERMES: KV Cache as Hierarchical Memory for Efficient Streaming Video Understanding</a> (2026).</li>
+    <li id="r12"><a href="https://arxiv.org/abs/2408.00714">SAM 2: Segment Anything in Images and Videos</a> (2024).</li>
+    <li id="r13">Gao, Wang 2023. <a href="https://arxiv.org/abs/2307.15700">MeMOTR: Long-Term Memory-Augmented Transformer for Multi-Object Tracking</a>.</li>
+    <li id="r14">Zeng et al. 2021. <a href="https://arxiv.org/abs/2105.03247">MOTR: End-to-End Multiple-Object Tracking with Transformer</a>.</li>
+    <li id="r15">Gao, Qi, Wang (CVPR 2025). <a href="https://arxiv.org/abs/2403.16848">Multiple Object Tracking as ID Prediction</a>.</li>
+    <li id="r16">Wojke, Bewley, Paulus 2017. <a href="https://arxiv.org/abs/1703.07402">Simple Online and Realtime Tracking with a Deep Association Metric</a>.</li>
+    <li id="r17"><a href="https://arxiv.org/abs/2308.00692">LISA: Reasoning Segmentation via Large Language Model</a> (2023).</li>
+    <li id="r18"><a href="https://arxiv.org/abs/2501.04001">Sa2VA: Marrying SAM2 with MLLM for Dense Grounded Understanding of Images and Videos</a> (2025).</li>
+    <li id="r19"><a href="https://arxiv.org/abs/2304.08467">Learning to Compress Prompts with Gist Tokens</a> (2023).</li>
+    <li id="r20"><a href="https://arxiv.org/abs/2307.06945">In-context Autoencoder for Context Compression in a Large Language Model</a> (2023).</li>
+    <li id="r21"><a href="https://arxiv.org/abs/2502.13923">Qwen2.5-VL Technical Report</a> (2025).</li>
+    <li id="r22"><a href="https://arxiv.org/abs/2511.21631">Qwen3-VL Technical Report</a> (2025).</li>
+  </ol>
+</section>
+</div>
+
+<button class="askbtn" id="askbtn" hidden>Ask about this page</button>
+<aside class="ask" id="ask" hidden aria-label="Ask Claude about this page">
+  <header><b>Ask about identity in Qwen</b><span><button class="g" id="newq" style="min-height:32px">New</button> <button class="g" id="askx" style="min-height:32px">Close</button></span></header>
+  <div class="th" id="thread"><p class="cap">Answers use this page's sources and facts, label anything else as general knowledge, and render formulas.</p>
+    <div class="chips" id="sugg"><button>Which site should I probe first, and why?</button><button>Explain E1 with a tiny numeric example</button><button>How would O4 work after a reset at slice 8?</button></div></div>
+  <p class="err" id="askerr"></p>
+  <form id="askf"><textarea id="q" rows="1" placeholder="Ask anything about this page"></textarea><button type="button" class="g" id="mic" hidden>Speak</button><button class="s" id="send">Ask</button></form>
+</aside>
+
+<script src="vendor/katex/katex.min.js"></script>
+<script>
+{
+'use strict';
+const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+const R = String.raw;
+/* ------------------------------------------------ formulas (named in the page, rendered with KaTeX) */
+const F = {
+  assign: R`\hat\pi_t = \arg\max_{\pi}\ \sum_{i} s\big(o_{t,i},\ m_{\pi(i)}\big)`,
+  assign_ex: R`s(o,m) = \lambda\cos(a_o, a_m) - (1-\lambda)\,\frac{\lVert c_o - \hat c_m\rVert}{d},\qquad \lambda = 0.7,\ d = 100\ \text{px}`,
+  mask: R`(s,R,C)\in M_k^{(s)}\iff (28C+14,\ 28R+14)\in b_k(2s)\ \cup\ b_k(2s+1)`,
+  mask_ex: R`\text{red car, slice 4: cell } (8,9)\text{, centre }(266,238)\in b(t_8) \Rightarrow \text{token } 1389 \in M_{\text{car}}^{(4)}`,
+  probe: R`p_{ij} = \sigma\!\Big(\tfrac{1}{\sqrt d}\,h_i^{(\ell)\top} W_1^{\top}W_2\, h_j^{(\ell)} + b\Big)`,
+  probe_loss: R`\mathcal L = -\sum_{(i,j)}\Big[y_{ij}\log p_{ij} + (1-y_{ij})\log(1-p_{ij})\Big]`,
+  head: R`A_{\ell,h} = \frac{1}{|Q|}\sum_{i\in Q}\mathbf 1\Big[\arg\max_{j\in \mathcal S_{s-1}}\alpha^{(\ell,h)}_{ij}\in \mathcal T(i)\Big]`,
+  head_ex: R`\text{car covers 4 of the 299 tokens of slice } s-1:\ \ A_{\text{chance}} \approx \tfrac{4}{299} \approx 1.3\%`,
+  swap: R`\mathrm{SR}(\ell) = \Pr\big[\text{the model prints B's ID for A}\ \big|\ h^{(\ell)}_{A}\leftrightarrow h^{(\ell)}_{B}\big]`,
+  lens: R`\mathrm{LL}^{(\ell)}(i) = \operatorname{softmax}\!\big(E\,\operatorname{RMSNorm}(h_i^{(\ell)})\big)\in\mathbb R^{151936}`,
+  lens_ex: R`\text{rank of } \texttt{"1"}\ (\text{id } 16)\ \text{and } \texttt{"Object"}\ (\text{id } 1190)\ \text{in } \mathrm{LL}^{(\ell)}(i)\ \text{for the car's tokens, per layer}`,
+  pool: R`v_k^{(s)} = \frac{1}{|M_k^{(s)}|}\sum_{i\in M_k^{(s)}} h_i^{(\ell^\ast)}\ \in\mathbb R^{2048}`,
+  nce: R`\mathcal L_{\mathrm{NCE}} = -\log\frac{\exp\!\big(\langle g(a),g(p)\rangle/\tau\big)}{\sum_{n\in\{p\}\cup\mathcal N}\exp\!\big(\langle g(a),g(n)\rangle/\tau\big)}`,
+  nce_ex: R`\langle g(a),g(p)\rangle = 0.8,\ \ \langle g(a),g(n)\rangle = 0.3 \text{ for 7 negatives},\ \tau = 0.07:\ \ \mathcal L = -\log\frac{e^{11.4}}{e^{11.4}+7e^{4.3}} \approx 0.006`,
+  o1: R`\texttt{Memory: Object 1 = red hatchback, last seen 4.73 s at [263, 214, 355, 255], moving right.}`,
+  soft: R`x^{\mathrm{mem}}_k = P\,e_k + b,\qquad P\in\mathbb R^{2048\times 256}`,
+  total: R`\mathcal L = \mathcal L_{\mathrm{LM}} + \lambda\,\mathcal L_{\mathrm{NCE}}`,
+  rot: R`\tilde k' = R(\Delta\phi)\,\tilde k,\qquad \Delta\phi_j = \Delta\mathrm{pos}_{a(j)}\,\omega_j,\qquad R(\phi+\Delta\phi) = R(\Delta\phi)\,R(\phi)`,
+  rot_ex: R`\Delta\mathrm{pos}_t = 13 - 23 = -10,\quad \omega_0 = 1:\ \ \Delta\phi_0 = -10\ \text{rad}\ \ (\text{pairs }16\text{–}63\text{ turn with } \Delta h, \Delta w)`,
+  rl: R`r_t = \Delta\mathrm{IDF1}_t - \beta\,\frac{\text{bytes kept}_t}{\text{budget}}`,
+  idf1: R`\mathrm{IDF1} = \frac{2\,\mathrm{IDTP}}{2\,\mathrm{IDTP}+\mathrm{IDFP}+\mathrm{IDFN}}`,
+  reacq: R`\mathrm{RA}(g) = \frac{\#\{\text{tracks that reappear after a gap} \ge g \text{ with their old ID}\}}{\#\{\text{tracks that reappear after a gap} \ge g\}}`
+};
+function tex(el, s, display) {
+  if (!window.katex) { el.textContent = s; return; }
+  try { window.katex.render(s, el, { displayMode: display, throwOnError: false, strict: false }); } catch (e) { el.textContent = s; }
+}
+$$('[data-f]').forEach(el => tex(el, F[el.dataset.f] || '?', true));
+$$('[data-ti]').forEach(el => tex(el, el.dataset.ti, false));
+
+/* ------------------------------------------------ figure 1: the clip's ten slices */
+(function () {
+  const g = $('#tl'), ns = 'http://www.w3.org/2000/svg';
+  const mk = (t, a, txt) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; g.appendChild(e); return e; };
+  const st = ['vis', 'vis', 'vis', 'vis', 'vis', 'part', 'hid', 'vis', 'vis', 'vis'];
+  for (let s = 0; s < 10; s++) {
+    const x = 20 + s * 96 + (s >= 8 ? 10 : 0);
+    mk('rect', { x, y: 40, width: 80, height: 38, rx: 6, fill: 'var(--vis)', stroke: 'var(--ink)', 'stroke-width': 1.3 });
+    mk('text', { x: x + 40, y: 64, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: 'var(--ink)' }, 'slice ' + s);
+    mk('text', { x: x + 40, y: 96, 'text-anchor': 'middle', 'font-size': 11, class: 'mono', fill: 'var(--mute)' }, s + '.0–' + (s + 1) + '.0 s');
+    const v = st[s];
+    mk('rect', { x: x + 8, y: 108, width: 64, height: 22, rx: 5, fill: v === 'vis' ? '#C62F25' : v === 'part' ? 'url(#hatch)' : 'transparent', stroke: '#C62F25', 'stroke-width': 1.5, 'stroke-dasharray': v === 'hid' ? '4 3' : '' });
+    mk('text', { x: x + 40, y: 123, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 800, fill: v === 'vis' ? '#FFFFFF' : '#8E1F18' }, v === 'vis' ? 'car' : v === 'part' ? 'partly' : 'hidden');
+    mk('text', { x: x + 40, y: 152, 'text-anchor': 'middle', 'font-size': 12, class: 'mono', 'font-weight': 700, fill: 'var(--acc)' }, 'Object 1');
+  }
+  const d = document.createElementNS(ns, 'defs'); d.innerHTML = '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#F6D6D3"/><line x1="0" y1="0" x2="0" y2="6" stroke="#C62F25" stroke-width="2"/></pattern>'; g.appendChild(d);
+  mk('rect', { x: 20 + 5 * 96 + 22, y: 104, width: 96 + 72, height: 30, rx: 6, fill: '#EEECE6', stroke: '#2F5DA8', 'stroke-width': 1.5, opacity: 0.45 });
+  mk('text', { x: 20 + 5 * 96 + 106, y: 172, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--ink2)' }, 'bus in front (≈ 5.2–6.9 s)');
+  mk('text', { x: 20, y: 186, 'font-size': 12.5, fill: 'var(--ink2)' }, 'The label must stay on the same car through the occlusion and across the reset.');
+})();
+
+/* ------------------------------------------------ figure: the map's seven sites */
+const SITES = [
+  { n: 1, x: 200, y: 98, surv: false }, { n: 2, x: 337, y: 116, surv: false }, { n: 3, x: 633, y: 196, surv: false },
+  { n: 4, x: 500, y: 262, surv: 'kept' }, { n: 5, x: 680, y: 74, surv: false }, { n: 6, x: 965, y: 120, surv: 'text' }, { n: 7, x: 965, y: 300, surv: true }];
+(function () {
+  const g = $('#dots'), ns = 'http://www.w3.org/2000/svg';
+  SITES.forEach(s => {
+    const a = document.createElementNS(ns, 'g'); a.setAttribute('class', 'site-dot' + (s.surv ? '' : ' nosurv')); a.setAttribute('tabindex', '0'); a.setAttribute('role', 'link'); a.setAttribute('aria-label', 'Site S' + s.n);
+    a.innerHTML = `<circle cx="${s.x}" cy="${s.y}" r="15" fill="var(--acc)" stroke="${s.surv ? 'var(--memink)' : 'var(--paper)'}" stroke-width="${s.surv ? 3 : 2}"/><text x="${s.x}" y="${s.y + 5}" text-anchor="middle" font-size="13" font-weight="800" fill="#FFFFFF">S${s.n}</text>`;
+    const go = () => { const el = document.getElementById('S' + s.n); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); $$('.site').forEach(x => x.classList.remove('hl')); el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 2600); };
+    a.addEventListener('click', go); a.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    g.appendChild(a);
+  });
+  $('#survbtn').addEventListener('click', e => { const on = !$('#mapsvg').classList.contains('dim'); $('#mapsvg').classList.toggle('dim', on); e.currentTarget.classList.toggle('on', on); e.currentTarget.setAttribute('aria-pressed', on); });
+})();
+
+/* ------------------------------------------------ figure: three ways back after a reset */
+(function () {
+  const g = $('#lanes'), ns = 'http://www.w3.org/2000/svg';
+  const box = (x, y, w, h, t1, t2, fill, stroke) => { g.insertAdjacentHTML('beforeend', `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${fill || 'var(--paper)'}" stroke="${stroke || 'var(--ink)'}" stroke-width="1.4"/><text x="${x + w / 2}" y="${y + (t2 ? 20 : 26)}" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--ink)">${t1}</text>` + (t2 ? `<text x="${x + w / 2}" y="${y + 36}" text-anchor="middle" font-size="10.5" class="mono" fill="var(--mute)">${t2}</text>` : '')); };
+  const arr = (x1, y, x2) => g.insertAdjacentHTML('beforeend', `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="var(--ink2)" stroke-width="1.5" marker-end="url(#ar2)"/>`);
+  const lanes = [
+    ['O1 · text memory', 'cheap · lossy (state only)', ['model writes summary', 'boxes + a few words'], ['text before the video', 'read by every token']],
+    ['O3 · identity vectors', 'keeps looks · needs training', ['ID token → g → e_k', '256 numbers per track'], ['P e_k: soft tokens', 'placed before the video']],
+    ['O4 · KV snapshot', 'exact · ≈144 KiB per object', ['car\'s K, V, 36 layers', 'saved at the reset'], ['rotate keys by Δpos', 'insert into new cache']]];
+  lanes.forEach((L, i) => {
+    const y = 40 + i * 96;
+    g.insertAdjacentHTML('beforeend', `<text x="20" y="${y + 18}" font-size="14" font-weight="800" fill="var(--ink)">${L[0]}</text><text x="20" y="${y + 36}" font-size="11" class="mono" fill="var(--mute)">${L[1]}</text>`);
+    box(262, y, 190, 52, L[2][0], L[2][1]);
+    box(520, y, 120, 52, 'memory', i === 2 ? 'KV store' : (i === 1 ? 'vector store' : 'text'), 'var(--mem)', 'var(--memink)');
+    box(730, y, 240, 52, L[3][0], L[3][1], 'var(--accbg)', 'var(--acc)');
+    arr(452, y + 26, 518); arr(640, y + 26, 728);
+  });
+})();
+
+/* ------------------------------------------------ contents highlight */
+(function () {
+  const links = $$('#toc a'), secs = links.map(a => document.querySelector(a.getAttribute('href')));
+  const io = new IntersectionObserver(es => { es.forEach(e => { if (e.isIntersecting) { const i = secs.indexOf(e.target); links.forEach((a, k) => a.classList.toggle('on', k === i)); } }); }, { rootMargin: '-30% 0px -60% 0px' });
+  secs.forEach(s => s && io.observe(s));
+})();
+
+/* ------------------------------------------------ Ask (Claude), dictation */
+let sample = null, dict = null; const convo = [];
+function primer() {
+  const plain = document.querySelector('.wrap').innerText.replace(/\s+\n/g, '\n').replace(/\n{3,}/g, '\n\n').slice(0, 16000);
+  return `You are the tutor on a research explainer page for a final-year AI student building referring multi-object tracking on Qwen3-VL-4B (fine-tuned on STORM-Bench) who studies Qwen2.5-VL-3B internals and wants an identity-aware memory that survives KV-cache resets. He is a visual, intuition-first learner.
+Rules: intuition first, then precise detail; under 250 words unless asked to go deeper. Every formula must be LaTeX in $...$ or $$...$$ and must be named. Ground answers in the page text below; when you go beyond it, say it is general knowledge or a suggestion. Never invent paper results or numbers; cite the page's source numbers like [5] when you use them.
+PAGE TEXT:
+${plain}`;
+}
+async function initCaps() {
+  const C = window.claude; if (!C || !C.use) return;
+  try { sample = await C.use('sample'); } catch (e) { sample = null; }
+  $('#askbtn').hidden = !sample;
+  try { dict = await C.use('dictation'); } catch (e) { dict = null; }
+  if (dict) {
+    $('#mic').hidden = false;
+    dict.onFinal(({ text }) => { const q = $('#q'); q.value = (q.value ? q.value + ' ' : '') + text; });
+    dict.onState(({ state }) => { $('#mic').textContent = state === 'listening' ? 'Stop' : 'Speak'; });
+  }
+}
+function rich(el, text) {
+  el.innerHTML = '';
+  String(text).split(/\n{2,}/).forEach(b => {
+    const lines = b.split('\n');
+    if (lines.every(l => /^\s*([-*]|\d+\.)\s+/.test(l) || !l.trim())) { const ul = document.createElement('ul'); lines.filter(l => l.trim()).forEach(l => { const li = document.createElement('li'); inline(li, l.replace(/^\s*([-*]|\d+\.)\s+/, '')); ul.appendChild(li); }); el.appendChild(ul); }
+    else { const p = document.createElement('p'); inline(p, b); el.appendChild(p); }
+  });
+}
+function inline(el, s) {
+  s.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\*\*[^*]+\*\*|`[^`]+`)/g).forEach(pt => {
+    if (!pt) return;
+    if (pt.startsWith('$$')) { const d = document.createElement('div'); tex(d, pt.slice(2, -2), true); el.appendChild(d); }
+    else if (pt.startsWith('$') && pt.length > 2) { const sp = document.createElement('span'); tex(sp, pt.slice(1, -1), false); el.appendChild(sp); }
+    else if (pt.startsWith('**')) { const b = document.createElement('b'); b.textContent = pt.slice(2, -2); el.appendChild(b); }
+    else if (pt.startsWith('`')) { const c = document.createElement('code'); c.textContent = pt.slice(1, -1); el.appendChild(c); }
+    else el.appendChild(document.createTextNode(pt));
+  });
+}
+let abort = null;
+async function ask(qText) {
+  const q = (qText || $('#q').value).trim(), err = $('#askerr');
+  if (!q) { err.textContent = 'Type or speak a question first.'; return; }
+  err.textContent = ''; if (!sample) { err.textContent = 'Asking Claude is not available in this view.'; return; }
+  if (abort) abort.abort(); abort = new AbortController();
+  convo.push({ role: 'user', content: convo.length ? q : primer() + '\n\nQUESTION: ' + q });
+  const wrap = document.createElement('div'); wrap.innerHTML = '<p class="uq"></p><div class="an"><p class="cap">Thinking…</p></div>';
+  $('.uq', wrap).textContent = q; $('#thread').appendChild(wrap); wrap.scrollIntoView({ block: 'end' }); $('#q').value = '';
+  const an = $('.an', wrap); $('#send').disabled = true;
+  try {
+    const res = await sample(convo.slice(), { signal: abort.signal, cache: false, onText: ({ text }) => { an.textContent = text; } });
+    convo.push({ role: 'assistant', content: res.text || '' }); rich(an, res.text || '');
+  } catch (e) {
+    convo.pop(); const code = e && e.code;
+    an.innerHTML = ''; const p = document.createElement('p'); p.className = 'err';
+    p.textContent = code === 'not_granted' ? 'Claude access was not granted for this page.' : code === 'rate_limited' ? 'Too many questions at once. Wait a minute, then ask again.' : (e && e.name === 'AbortError') ? 'Stopped.' : 'That question could not be answered right now.';
+    an.appendChild(p);
+  } finally { $('#send').disabled = false; }
+}
+$('#askbtn').addEventListener('click', () => { $('#ask').hidden = false; $('#askbtn').hidden = true; setTimeout(() => $('#q').focus(), 50); });
+$('#askx').addEventListener('click', () => { $('#ask').hidden = true; $('#askbtn').hidden = !sample; });
+$('#newq').addEventListener('click', () => { convo.length = 0; $$('#thread > div').forEach(d => d.remove()); });
+$('#askf').addEventListener('submit', e => { e.preventDefault(); ask(); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } });
+$('#sugg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
+$('#mic').addEventListener('click', () => { if (!dict) return; if ($('#mic').textContent === 'Stop') dict.stop().catch(() => {}); else dict.start().catch(err => { if (err && err.code === 'not_granted') $('#mic').hidden = true; }); });
+initCaps();
+window.__idready = true;
+}
+</script>
+</body>
+</html>

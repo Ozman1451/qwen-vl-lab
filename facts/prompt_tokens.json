@@ -1,0 +1,194 @@
+{
+ "question": "Track the red car: give its ID and box in every frame.",
+ "tokens": [
+  {
+   "id": 151644,
+   "text": "<|im_start|>",
+   "special": true
+  },
+  {
+   "id": 8948,
+   "text": "system",
+   "special": false
+  },
+  {
+   "id": 198,
+   "text": "\n",
+   "special": false
+  },
+  {
+   "id": 2610,
+   "text": "You",
+   "special": false
+  },
+  {
+   "id": 525,
+   "text": " are",
+   "special": false
+  },
+  {
+   "id": 264,
+   "text": " a",
+   "special": false
+  },
+  {
+   "id": 10950,
+   "text": " helpful",
+   "special": false
+  },
+  {
+   "id": 17847,
+   "text": " assistant",
+   "special": false
+  },
+  {
+   "id": 13,
+   "text": ".",
+   "special": false
+  },
+  {
+   "id": 151645,
+   "text": "<|im_end|>",
+   "special": true
+  },
+  {
+   "id": 198,
+   "text": "\n",
+   "special": false
+  },
+  {
+   "id": 151644,
+   "text": "<|im_start|>",
+   "special": true
+  },
+  {
+   "id": 872,
+   "text": "user",
+   "special": false
+  },
+  {
+   "id": 198,
+   "text": "\n",
+   "special": false
+  },
+  {
+   "id": 151652,
+   "text": "<|vision_start|>",
+   "special": true
+  },
+  {
+   "id": 151656,
+   "text": "<|video_pad|>",
+   "special": true
+  },
+  {
+   "id": 151653,
+   "text": "<|vision_end|>",
+   "special": true
+  },
+  {
+   "id": 15667,
+   "text": "Track",
+   "special": false
+  },
+  {
+   "id": 279,
+   "text": " the",
+   "special": false
+  },
+  {
+   "id": 2518,
+   "text": " red",
+   "special": false
+  },
+  {
+   "id": 1803,
+   "text": " car",
+   "special": false
+  },
+  {
+   "id": 25,
+   "text": ":",
+   "special": false
+  },
+  {
+   "id": 2968,
+   "text": " give",
+   "special": false
+  },
+  {
+   "id": 1181,
+   "text": " its",
+   "special": false
+  },
+  {
+   "id": 3034,
+   "text": " ID",
+   "special": false
+  },
+  {
+   "id": 323,
+   "text": " and",
+   "special": false
+  },
+  {
+   "id": 3745,
+   "text": " box",
+   "special": false
+  },
+  {
+   "id": 304,
+   "text": " in",
+   "special": false
+  },
+  {
+   "id": 1449,
+   "text": " every",
+   "special": false
+  },
+  {
+   "id": 4034,
+   "text": " frame",
+   "special": false
+  },
+  {
+   "id": 13,
+   "text": ".",
+   "special": false
+  },
+  {
+   "id": 151645,
+   "text": "<|im_end|>",
+   "special": true
+  },
+  {
+   "id": 198,
+   "text": "\n",
+   "special": false
+  },
+  {
+   "id": 151644,
+   "text": "<|im_start|>",
+   "special": true
+  },
+  {
+   "id": 77091,
+   "text": "assistant",
+   "special": false
+  },
+  {
+   "id": 198,
+   "text": "\n",
+   "special": false
+  }
+ ],
+ "before_vision_start": 14,
+ "after_vision_end": 19,
+ "text_total_incl_specials": 35,
+ "check_hello": [
+  9707,
+  11,
+  1879,
+  0
+ ]
+}
