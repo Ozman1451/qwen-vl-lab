@@ -68,7 +68,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
     <button data-view="output">Output</button>
     <button data-view="inside">All insides</button>
   </nav>
-  <div class="sw"><button id="flowbtn" aria-pressed="false">Data flow</button><button id="labbtn" class="on" aria-pressed="true">Labels</button></div>
+  <div class="sw"><button id="flowbtn" aria-pressed="false">Data flow</button><button id="labbtn" class="on" aria-pressed="true">Labels</button><button id="fsbtn" title="Full screen (F)">⛶ Full screen</button></div>
 </header>
 <div id="stage">
   <canvas id="cv" aria-label="3D model of Qwen2.5-VL-3B: drag to rotate, pinch or scroll to zoom, tap a block for details"></canvas>
@@ -523,6 +523,10 @@ function setFlow(v) { flowOn = v; flows.forEach(f => { f.mesh.visible = v; }); $
 function setLabels(v) { labelsOn = v; labelsSmall.forEach(s => { s.visible = v; }); labelsShape.forEach(s => { s.visible = v && flowOn; }); $('#labbtn').classList.toggle('on', v); $('#labbtn').setAttribute('aria-pressed', v); }
 $('#flowbtn').addEventListener('click', () => setFlow(!flowOn));
 $('#labbtn').addEventListener('click', () => setLabels(!labelsOn));
+function toggleFS() { const d = document; try { if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const e = d.documentElement; const r = (e.requestFullscreen || e.webkitRequestFullscreen).call(e); if (r && r.catch) r.catch(() => alert('Full screen is blocked here. Open the page in its own browser tab, or press F11.')); } } catch (err) { alert('Full screen is blocked here. Open the page in its own browser tab, or press F11.'); } }
+$('#fsbtn').addEventListener('click', toggleFS);
+document.addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.target.closest('input,textarea')) toggleFS(); });
+document.addEventListener('fullscreenchange', () => { $('#fsbtn').textContent = document.fullscreenElement ? '⛶ Exit full screen' : '⛶ Full screen'; });
 
 function highlight(id) {
   if (selected && comps[selected]) { const o = comps[selected].obj; o.traverse(x => { if (x.userData.edgeMat) x.userData.edgeMat.color.setHex(x.userData.baseEdge); }); }
